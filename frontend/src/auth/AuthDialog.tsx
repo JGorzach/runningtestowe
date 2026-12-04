@@ -1,41 +1,71 @@
-import { useEffect, useState, type FormEvent } from "react";
-import { X } from "lucide-react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { useAuth } from "./AuthContext";
+import { Modal } from "@/components/Modal";
+import { inputClass } from "@/lib/styles";
+import { useAuth, type AuthDialogMode } from "./AuthContext";
 
-const inputClass =
-  "h-10 w-full rounded-md border bg-background px-3 text-sm outline-none focus-visible:ring-2 focus-visible:ring-primary";
+const TITLES: Record<AuthDialogMode, string> = {
+  login: "Zaloguj się",
+  register: "Załóż konto",
+  forgot: "Nie pamiętasz hasła?",
+  reset: "Ustaw nowe hasło",
+};
 
 export function AuthDialog() {
   const { authDialog } = useAuth();
-  // key: przy przełączeniu logowanie <-> rejestracja formularz startuje od czystego stanu
+  // key: przy zmianie trybu formularz startuje od czystego stanu
   return authDialog ? <AuthForm key={authDialog} mode={authDialog} /> : null;
 }
 
-function AuthForm({ mode }: { mode: "login" | "register" }) {
-  const { openAuthDialog, closeAuthDialog, login, register } = useAuth();
+function Field({ label, hint, children }: { label: string; hint?: ReactNode; children: ReactNode }) {
+  return (
+    <div className="space-y-1 text-sm">
+      <label className="block space-y-1">
+        <span className="font-medium">{label}</span>
+        {children}
+      </label>
+      {hint}
+    </div>
+  );
+}
+
+function LinkButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" className="font-medium text-primary underline-offset-4 hover:underline" onClick={onClick}>
+      {children}
+    </button>
+  );
+}
+
+function AuthForm({ mode }: { mode: AuthDialogMode }) {
+  const { openAuthDialog, closeAuthDialog, login, register, requestPasswordReset, confirmPasswordReset } = useAuth();
   const [email, setEmail] = useState("");
+  const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [password2, setPassword2] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [info, setInfo] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
-  useEffect(() => {
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && closeAuthDialog();
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [closeAuthDialog]);
-
-  const isRegister = mode === "register";
+  const needsNewPassword = mode === "register" || mode === "reset";
 
   const onSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setError(null);
-    if (isRegister && password.length < 8) return setError("Hasło musi mieć co najmniej 8 znaków.");
-    if (isRegister && password !== password2) return setError("Hasła nie są takie same.");
+    if (needsNewPassword && password.length < 8) return setError("Hasło musi mieć co najmniej 8 znaków.");
+    if (needsNewPassword && password !== password2) return setError("Hasła nie są takie same.");
     setSubmitting(true);
     try {
-      await (isRegister ? register(email.trim(), password) : login(email.trim(), password));
+      if (mode === "login") await login(email.trim(), password);
+      else if (mode === "register") await register(email.trim(), username.trim(), password);
+      else if (mode === "reset") await confirmPasswordReset(password);
+      else {
+        await requestPasswordReset(email.trim());
+        setInfo(
+          `Jeśli konto z adresem ${email.trim()} istnieje, wysłaliśmy na nie link do zmiany hasła. ` +
+            "Link jest ważny 60 minut. Sprawdź też folder spam."
+        );
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : "Coś poszło nie tak.");
     } finally {
@@ -43,67 +73,84 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
     }
   };
 
-  return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
-      onMouseDown={(e) => e.target === e.currentTarget && closeAuthDialog()}
-    >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="auth-title"
-        className="w-full max-w-sm rounded-lg border bg-card p-6 shadow-lg"
-      >
-        <div className="mb-4 flex items-center justify-between">
-          <h2 id="auth-title" className="text-lg font-semibold">
-            {isRegister ? "Załóż konto" : "Zaloguj się"}
-          </h2>
-          <button
-            type="button"
-            aria-label="Zamknij"
-            className="rounded p-1 text-muted-foreground hover:bg-muted"
-            onClick={closeAuthDialog}
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
+  const submitLabel = { login: "Zaloguj się", register: "Załóż konto", forgot: "Wyślij link", reset: "Zmień hasło" }[mode];
 
+  return (
+    <Modal title={TITLES[mode]} onClose={closeAuthDialog}>
+      {info ? (
+        <div className="space-y-4">
+          <p role="status" className="text-sm">
+            {info}
+          </p>
+          <Button className="w-full" variant="outline" onClick={() => openAuthDialog("login")}>
+            Wróć do logowania
+          </Button>
+        </div>
+      ) : (
         <form className="space-y-3" onSubmit={onSubmit} noValidate>
-          <label className="block space-y-1 text-sm">
-            <span className="font-medium">E-mail</span>
-            <input
-              autoFocus
-              type="email"
-              autoComplete="email"
-              required
-              className={inputClass}
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-            />
-          </label>
-          <div className="space-y-1 text-sm">
-            <label className="block space-y-1">
-              <span className="font-medium">Hasło</span>
+          {mode === "forgot" && (
+            <p className="text-sm text-muted-foreground">Podaj adres e-mail konta – wyślemy link do ustawienia nowego hasła.</p>
+          )}
+          {mode !== "reset" && (
+            <Field label={mode === "login" ? "E-mail lub nazwa użytkownika" : "E-mail"}>
               <input
-                type="password"
-                autoComplete={isRegister ? "new-password" : "current-password"}
+                autoFocus
+                type={mode === "login" ? "text" : "email"}
+                autoComplete={mode === "login" ? "username" : "email"}
                 required
-                minLength={isRegister ? 8 : undefined}
-                aria-describedby={isRegister ? "password-hint" : undefined}
+                className={inputClass}
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </Field>
+          )}
+          {mode === "register" && (
+            <Field
+              label="Nazwa użytkownika"
+              hint={
+                <p id="username-hint" className="text-xs text-muted-foreground">
+                  Widoczna dla innych zamiast adresu e-mail. 3–30 znaków: litery, cyfry, _ . -
+                </p>
+              }
+            >
+              <input
+                type="text"
+                autoComplete="nickname"
+                required
+                minLength={3}
+                maxLength={30}
+                aria-describedby="username-hint"
+                className={inputClass}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+              />
+            </Field>
+          )}
+          {mode !== "forgot" && (
+            <Field
+              label={mode === "reset" ? "Nowe hasło" : "Hasło"}
+              hint={
+                needsNewPassword && (
+                  <p id="password-hint" className="text-xs text-muted-foreground">
+                    Co najmniej 8 znaków.
+                  </p>
+                )
+              }
+            >
+              <input
+                autoFocus={mode === "reset"}
+                type="password"
+                autoComplete={needsNewPassword ? "new-password" : "current-password"}
+                required
+                aria-describedby={needsNewPassword ? "password-hint" : undefined}
                 className={inputClass}
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
               />
-            </label>
-            {isRegister && (
-              <p id="password-hint" className="text-xs text-muted-foreground">
-                Co najmniej 8 znaków.
-              </p>
-            )}
-          </div>
-          {isRegister && (
-            <label className="block space-y-1 text-sm">
-              <span className="font-medium">Powtórz hasło</span>
+            </Field>
+          )}
+          {needsNewPassword && (
+            <Field label="Powtórz hasło">
               <input
                 type="password"
                 autoComplete="new-password"
@@ -112,7 +159,12 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
                 value={password2}
                 onChange={(e) => setPassword2(e.target.value)}
               />
-            </label>
+            </Field>
+          )}
+          {mode === "login" && (
+            <div className="text-right text-sm">
+              <LinkButton onClick={() => openAuthDialog("forgot")}>Nie pamiętasz hasła?</LinkButton>
+            </div>
           )}
 
           {error && (
@@ -122,21 +174,24 @@ function AuthForm({ mode }: { mode: "login" | "register" }) {
           )}
 
           <Button type="submit" className="w-full" disabled={submitting}>
-            {submitting ? "Proszę czekać…" : isRegister ? "Załóż konto" : "Zaloguj się"}
+            {submitting ? "Proszę czekać…" : submitLabel}
           </Button>
         </form>
+      )}
 
+      {(mode === "login" || mode === "register") && (
         <p className="mt-4 text-center text-sm text-muted-foreground">
-          {isRegister ? "Masz już konto? " : "Nie masz konta? "}
-          <button
-            type="button"
-            className="font-medium text-primary underline-offset-4 hover:underline"
-            onClick={() => openAuthDialog(isRegister ? "login" : "register")}
-          >
-            {isRegister ? "Zaloguj się" : "Załóż konto"}
-          </button>
+          {mode === "register" ? "Masz już konto? " : "Nie masz konta? "}
+          <LinkButton onClick={() => openAuthDialog(mode === "register" ? "login" : "register")}>
+            {mode === "register" ? "Zaloguj się" : "Załóż konto"}
+          </LinkButton>
         </p>
-      </div>
-    </div>
+      )}
+      {mode === "forgot" && !info && (
+        <p className="mt-4 text-center text-sm">
+          <LinkButton onClick={() => openAuthDialog("login")}>Wróć do logowania</LinkButton>
+        </p>
+      )}
+    </Modal>
   );
 }

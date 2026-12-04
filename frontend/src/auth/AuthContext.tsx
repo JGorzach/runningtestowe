@@ -1,28 +1,43 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { api, type User } from "@/lib/api";
 
+export type AuthDialogMode = "login" | "register" | "forgot" | "reset";
+
 interface AuthState {
   user: User | null;
   /** true, dopóki nie wiadomo, czy użytkownik jest zalogowany */
   loading: boolean;
   savedIds: Set<string>;
-  login: (email: string, password: string) => Promise<void>;
-  register: (email: string, password: string) => Promise<void>;
+  login: (login: string, password: string) => Promise<void>;
+  register: (email: string, username: string, password: string) => Promise<void>;
   logout: () => Promise<void>;
+  requestPasswordReset: (email: string) => Promise<void>;
+  confirmPasswordReset: (password: string) => Promise<void>;
   toggleSaved: (eventId: string) => Promise<void>;
-  /** otwiera okno logowania (np. po kliknięciu "Zapisz" bez konta) */
-  authDialog: "login" | "register" | null;
-  openAuthDialog: (mode: "login" | "register") => void;
+  authDialog: AuthDialogMode | null;
+  openAuthDialog: (mode: AuthDialogMode) => void;
   closeAuthDialog: () => void;
 }
 
 const AuthContext = createContext<AuthState | null>(null);
 
+/** Token z linku w mailu (?reset=...) – usuwany z paska adresu od razu po odczycie. */
+function takeResetTokenFromUrl(): string | null {
+  const url = new URL(window.location.href);
+  const token = url.searchParams.get("reset");
+  if (token) {
+    url.searchParams.delete("reset");
+    window.history.replaceState(null, "", url.pathname + url.search + url.hash);
+  }
+  return token;
+}
+
 export function AuthProvider({ children }: { children: ReactNode }) {
   const [user, setUser] = useState<User | null>(null);
   const [loading, setLoading] = useState(true);
   const [savedIds, setSavedIds] = useState<Set<string>>(new Set());
-  const [authDialog, setAuthDialog] = useState<"login" | "register" | null>(null);
+  const [resetToken] = useState<string | null>(takeResetTokenFromUrl);
+  const [authDialog, setAuthDialog] = useState<AuthDialogMode | null>(resetToken ? "reset" : null);
 
   const loadSaved = useCallback(async () => {
     setSavedIds(new Set(await api.savedEvents()));
@@ -40,21 +55,19 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [loadSaved]);
 
   const login = useCallback(
-    async (email: string, password: string) => {
-      setUser(await api.login(email, password));
+    async (loginOrEmail: string, password: string) => {
+      setUser(await api.login(loginOrEmail, password));
       await loadSaved();
       setAuthDialog(null);
     },
     [loadSaved]
   );
 
-  const register = useCallback(async (email: string, password: string) => {
-    setUser(await api.register(email, password));
+  const register = useCallback(async (email: string, username: string, password: string) => {
+    setUser(await api.register(email, username, password));
     setSavedIds(new Set());
     setAuthDialog(null);
   }, []);
-
-  const closeAuthDialog = useCallback(() => setAuthDialog(null), []);
 
   const logout = useCallback(async () => {
     await api.logout().catch(() => undefined);
@@ -62,31 +75,43 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSavedIds(new Set());
   }, []);
 
+  const requestPasswordReset = useCallback(async (email: string) => {
+    await api.requestPasswordReset(email);
+  }, []);
+
+  const confirmPasswordReset = useCallback(
+    async (password: string) => {
+      if (!resetToken) throw new Error("Brak tokenu resetu – otwórz link z maila jeszcze raz.");
+      setUser(await api.confirmPasswordReset(resetToken, password));
+      await loadSaved();
+      setAuthDialog(null);
+    },
+    [resetToken, loadSaved]
+  );
+
   const toggleSaved = useCallback(
     async (eventId: string) => {
       const wasSaved = savedIds.has(eventId);
-      // optymistycznie, z wycofaniem przy błędzie
-      setSavedIds((prev) => {
-        const next = new Set(prev);
-        if (wasSaved) next.delete(eventId);
-        else next.add(eventId);
-        return next;
-      });
+      const apply = (add: boolean) =>
+        setSavedIds((prev) => {
+          const next = new Set(prev);
+          if (add) next.add(eventId);
+          else next.delete(eventId);
+          return next;
+        });
+      apply(!wasSaved); // optymistycznie, z wycofaniem przy błędzie
       try {
         if (wasSaved) await api.unsaveEvent(eventId);
         else await api.saveEvent(eventId);
       } catch (err) {
-        setSavedIds((prev) => {
-          const next = new Set(prev);
-          if (wasSaved) next.add(eventId);
-          else next.delete(eventId);
-          return next;
-        });
+        apply(wasSaved);
         throw err;
       }
     },
     [savedIds]
   );
+
+  const closeAuthDialog = useCallback(() => setAuthDialog(null), []);
 
   const value = useMemo<AuthState>(
     () => ({
@@ -96,12 +121,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       register,
       logout,
+      requestPasswordReset,
+      confirmPasswordReset,
       toggleSaved,
       authDialog,
       openAuthDialog: setAuthDialog,
       closeAuthDialog,
     }),
-    [user, loading, savedIds, login, register, logout, toggleSaved, authDialog, closeAuthDialog]
+    [user, loading, savedIds, login, register, logout, requestPasswordReset, confirmPasswordReset, toggleSaved, authDialog, closeAuthDialog]
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

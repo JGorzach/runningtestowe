@@ -30,4 +30,13 @@ Backend obsługuje rejestrację, logowanie i zapisane wydarzenia. Bez niego stro
 
 2. Frontend (`npm run dev`) przekazuje zapytania `/api` do `http://localhost:8000`.
 
-Konta zapisują się w `backend/users.db` (nie trafia do repozytorium). Na serwerze z HTTPS ustaw zmienną `COOKIE_SECURE=1`.
+Konta zapisują się w `backend/users.db` (nie trafia do repozytorium).
+
+3. Konfiguracja: skopiuj `backend/.env.example` do `backend/.env` i uzupełnij:
+
+- `SMTP_*` – serwer poczty do maili z resetem hasła. Bez `SMTP_HOST` mail z linkiem jest tylko wypisywany w konsoli serwera (wygodne przy testach).
+- `APP_BASE_URL` – adres strony, na który prowadzi link z maila (lokalnie `http://localhost:5173`).
+- `ADMIN_EMAILS` – adresy kont, które mogą usuwać dowolne wydarzenia dodane przez użytkowników.
+- `COOKIE_SECURE=1` – na serwerze z HTTPS.
+
+Funkcje kont: rejestracja (e-mail, nazwa użytkownika, hasło), logowanie e-mailem lub nazwą, reset hasła mailem, zapisywanie wydarzeń, dodawanie własnych wydarzeń (widoczne od razu, z nazwą autora; autor i admin mogą je usunąć).

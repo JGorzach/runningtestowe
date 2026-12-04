@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, Calendar, Clock, MapPin, ExternalLink } from "lucide-react";
+import { Bookmark, BookmarkCheck, Calendar, Clock, MapPin, ExternalLink, Trash2, UserRound } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -52,9 +52,12 @@ interface EventCardProps {
   distanceKm?: number | null;
   saved?: boolean;
   onToggleSave?: () => void;
+  /** nazwa użytkownika, jeśli wydarzenie dodał użytkownik (a nie scraper) */
+  addedBy?: string;
+  onDelete?: () => void;
 }
 
-export function EventCard({ event, cityName, distanceKm, saved = false, onToggleSave }: EventCardProps) {
+export function EventCard({ event, cityName, distanceKm, saved = false, onToggleSave, addedBy, onDelete }: EventCardProps) {
   const formattedDate = formatDateRange(event.event_date, event.end_date ?? null);
 
   return (
@@ -86,6 +89,12 @@ export function EventCard({ event, cityName, distanceKm, saved = false, onToggle
           <CardTitle className="text-lg leading-snug">
             {event.title}
           </CardTitle>
+          {addedBy && (
+            <p className="flex items-center gap-1 text-xs text-muted-foreground">
+              <UserRound className="h-3.5 w-3.5" />
+              Dodane przez <span className="font-medium text-foreground">{addedBy}</span>
+            </p>
+          )}
         </CardHeader>
 
         <CardContent className="space-y-4">
@@ -119,17 +128,28 @@ export function EventCard({ event, cityName, distanceKm, saved = false, onToggle
         </CardContent>
       </div>
 
-      <CardFooter className="pt-2">
+      <CardFooter className="flex gap-2 pt-2">
         {event.url && (
-        <a
-          href={event.url}
-          target="_blank"
-          rel="noopener noreferrer"
-          className={cn(buttonVariants({ variant: "default" }), "w-full")}
-        >
-          Przejdź do strony wydarzenia
-          <ExternalLink className="ml-2 h-4 w-4" />
-        </a>
+          <a
+            href={event.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={cn(buttonVariants({ variant: "default" }), "flex-1")}
+          >
+            Przejdź do strony wydarzenia
+            <ExternalLink className="ml-2 h-4 w-4" />
+          </a>
+        )}
+        {onDelete && (
+          <button
+            type="button"
+            onClick={onDelete}
+            aria-label="Usuń wydarzenie"
+            title="Usuń wydarzenie"
+            className={cn(buttonVariants({ variant: "outline" }), "text-destructive")}
+          >
+            <Trash2 className="h-4 w-4" />
+          </button>
         )}
       </CardFooter>
     </Card>

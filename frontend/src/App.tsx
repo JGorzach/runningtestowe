@@ -1,11 +1,13 @@
-import { useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import eventsData from "../../scraper⁄bazadanych/wydarzenia_sportowe.json";
 import { EventCard, type SportEvent } from "./components/EventCard";
 import { Button } from "@/components/ui/button";
-import { Bookmark, LocateFixed, LogOut, MapPin } from "lucide-react";
+import { Bookmark, LocateFixed, LogOut, MapPin, Plus, UserRound } from "lucide-react";
 import { CITIES, distanceKm, resolveEventCity, type Coords } from "@/lib/geo";
 import { useAuth } from "@/auth/AuthContext";
 import { AuthDialog } from "@/auth/AuthDialog";
+import { AddEventDialog } from "@/components/AddEventDialog";
+import { api, type UserEvent } from "@/lib/api";
 
 const ALL = "wszystkie";
 const NO_ORIGIN = "";
@@ -34,14 +36,37 @@ function isPastEvent(event: SportEvent, today: string): boolean {
 }
 
 export default function App() {
-  const allEvents: SportEvent[] = eventsData;
+  const { user, loading: authLoading, savedIds, toggleSaved, openAuthDialog, logout } = useAuth();
+
+  // wydarzenia dodane przez użytkowników (backend); can_delete zależy od zalogowanego, więc odświeżamy po zmianie konta
+  const [userEvents, setUserEvents] = useState<UserEvent[]>([]);
+  const [addEventOpen, setAddEventOpen] = useState(false);
+  useEffect(() => {
+    if (authLoading) return;
+    let cancelled = false;
+    api
+      .userEvents()
+      .then((list) => !cancelled && setUserEvents(list))
+      .catch(() => !cancelled && setUserEvents([]));
+    return () => {
+      cancelled = true;
+    };
+  }, [user, authLoading]);
+
+  const allEvents = useMemo<SportEvent[]>(
+    () =>
+      [...(eventsData as SportEvent[]), ...userEvents].sort((a, b) =>
+        (a.event_date ?? "9999").localeCompare(b.event_date ?? "9999")
+      ),
+    [userEvents]
+  );
+  const userEventsById = useMemo(() => new Map(userEvents.map((e) => [e.id, e])), [userEvents]);
   const today = todayIsoLocal();
   // zakończone wydarzenia nie trafiają na stronę (dzisiejsze są jeszcze widoczne)
   const events = useMemo(
     () => allEvents.filter((event) => !isPastEvent(event, today)),
     [allEvents, today]
   );
-  const { user, loading: authLoading, savedIds, toggleSaved, openAuthDialog, logout } = useAuth();
   const [savedOnly, setSavedOnly] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
   const showSavedOnly = savedOnly && user !== null;
@@ -125,6 +150,22 @@ export default function App() {
   const savedVisibleCount = events.filter((e) => savedIds.has(eventId(e))).length;
   const savedGoneCount = savedIds.size - savedVisibleCount;
 
+  const handleEventCreated = useCallback((created: UserEvent) => {
+    setUserEvents((prev) => [...prev, created]);
+    setAddEventOpen(false);
+  }, []);
+
+  const handleDeleteUserEvent = async (event: UserEvent) => {
+    if (!window.confirm(`Usunąć wydarzenie „${event.title}”?`)) return;
+    setSaveError(null);
+    try {
+      await api.deleteUserEvent(event.id);
+      setUserEvents((prev) => prev.filter((e) => e.id !== event.id));
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Nie udało się usunąć wydarzenia.");
+    }
+  };
+
   const handleToggleSave = async (event: SportEvent) => {
     if (!user) {
       openAuthDialog("login");
@@ -153,8 +194,13 @@ export default function App() {
             {!authLoading &&
               (user ? (
                 <>
-                  <span className="hidden text-muted-foreground sm:inline" title={user.email}>
-                    {user.email}
+                  <Button size="sm" onClick={() => setAddEventOpen(true)}>
+                    <Plus className="mr-1 h-4 w-4" />
+                    Dodaj wydarzenie
+                  </Button>
+                  <span className="hidden items-center gap-1 font-medium sm:inline-flex">
+                    <UserRound className="h-4 w-4 text-muted-foreground" />
+                    {user.username}
                   </span>
                   <Button size="sm" variant="outline" onClick={() => void logout()}>
                     <LogOut className="mr-1 h-4 w-4" />
@@ -287,6 +333,12 @@ export default function App() {
               distanceKm={distance}
               saved={savedIds.has(eventId(event))}
               onToggleSave={() => void handleToggleSave(event)}
+              addedBy={userEventsById.get(eventId(event))?.added_by}
+              onDelete={
+                userEventsById.get(eventId(event))?.can_delete
+                  ? () => void handleDeleteUserEvent(userEventsById.get(eventId(event))!)
+                  : undefined
+              }
             />
           ))}
         </section>
@@ -300,6 +352,9 @@ export default function App() {
         )}
       </main>
       <AuthDialog />
+      {addEventOpen && user && (
+        <AddEventDialog onClose={() => setAddEventOpen(false)} onCreated={handleEventCreated} />
+      )}
     </div>
   );
 }
