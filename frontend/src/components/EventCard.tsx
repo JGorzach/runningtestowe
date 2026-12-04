@@ -1,4 +1,4 @@
-import { Calendar, Clock, MapPin, ExternalLink } from "lucide-react";
+import { Bookmark, BookmarkCheck, Calendar, Clock, MapPin, ExternalLink } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -11,6 +11,8 @@ import { buttonVariants } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
 
 export interface SportEvent {
+  /** Stały identyfikator z bazy scrapera (event_key). */
+  id?: string;
   title: string;
   event_date: string | null;
   /** Ostatni dzień wydarzenia wielodniowego; null dla jednodniowych. */
@@ -48,9 +50,11 @@ interface EventCardProps {
   event: SportEvent;
   cityName?: string | null;
   distanceKm?: number | null;
+  saved?: boolean;
+  onToggleSave?: () => void;
 }
 
-export function EventCard({ event, cityName, distanceKm }: EventCardProps) {
+export function EventCard({ event, cityName, distanceKm, saved = false, onToggleSave }: EventCardProps) {
   const formattedDate = formatDateRange(event.event_date, event.end_date ?? null);
 
   return (
@@ -61,9 +65,23 @@ export function EventCard({ event, cityName, distanceKm }: EventCardProps) {
             <Badge variant="secondary" className="capitalize">
               {event.discipline}
             </Badge>
-            {distanceKm != null && (
-              <Badge variant="outline">~{Math.round(distanceKm)} km</Badge>
-            )}
+            <div className="flex items-center gap-2">
+              {distanceKm != null && (
+                <Badge variant="outline">~{Math.round(distanceKm)} km</Badge>
+              )}
+              {onToggleSave && (
+                <button
+                  type="button"
+                  onClick={onToggleSave}
+                  aria-pressed={saved}
+                  aria-label={saved ? "Usuń z zapisanych" : "Zapisz wydarzenie"}
+                  title={saved ? "Usuń z zapisanych" : "Zapisz wydarzenie"}
+                  className="rounded-md p-1.5 text-primary transition-colors hover:bg-muted"
+                >
+                  {saved ? <BookmarkCheck className="h-5 w-5 fill-current" /> : <Bookmark className="h-5 w-5" />}
+                </button>
+              )}
+            </div>
           </div>
           <CardTitle className="text-lg leading-snug">
             {event.title}

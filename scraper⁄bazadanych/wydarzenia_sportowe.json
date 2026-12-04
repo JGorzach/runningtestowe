@@ -1,5 +1,6 @@
 [
   {
+    "id": "3b12b4fefae37ffda3329b587fcc8dc19357386af01ee94b44d94ff6ee4a2681",
     "title": "XXI Węgorzewska Halowa Liga Piłki Nożnej",
     "event_date": "2026-12-04",
     "end_date": "2026-12-27",
@@ -15,6 +16,7 @@
     "first_seen": "2026-12-03T17:22:37"
   },
   {
+    "id": "64da8d792f9d24c8c2e65f27824c1ca5572aa217f8d2d39ba722ec95fae7a536",
     "title": "Tenis Ziemny Debel - Liga o Puchar Dyrektora OSiR Węgorzewo",
     "event_date": "2026-12-05",
     "end_date": null,
@@ -30,6 +32,7 @@
     "first_seen": "2026-12-03T17:22:37"
   },
   {
+    "id": "322b68a2276ae9ef5b0037694b268a6a3e4009e9212b8bcc7fcc08213ef4de40",
     "title": "XXXI Węgorzewska Liga Piłki Nożnej",
     "event_date": "2026-12-05",
     "end_date": null,
@@ -45,6 +48,7 @@
     "first_seen": "2026-12-03T17:22:37"
   },
   {
+    "id": "3cf9d4914153a4444f8ace03768a7148e2209a79ba51f25a60484c30e62e1e96",
     "title": "Aktywne Mikołajki na giżyckim lodowisku!",
     "event_date": "2026-12-06",
     "end_date": null,
@@ -60,6 +64,7 @@
     "first_seen": "2026-12-03T17:25:02"
   },
   {
+    "id": "20cdd444115f20f2dc37c21c93adf92b871909f74cbb8f4506d2f8d086607a20",
     "title": "ORLEN TSK ROŚ PISZ CUP",
     "event_date": "2026-12-06",
     "end_date": null,
@@ -75,6 +80,7 @@
     "first_seen": "2026-12-03T17:03:05"
   },
   {
+    "id": "3142a07b14909ccfe66bb432569ce601f4446100510b1ad78c914732eb9fbbd7",
     "title": "Otwarcie miejskiego lodowiska!",
     "event_date": "2026-12-06",
     "end_date": null,
@@ -90,6 +96,7 @@
     "first_seen": "2026-12-04T19:22:06"
   },
   {
+    "id": "0f531265537a9661a41099b7945d80486c4f7e8de861ba02eb3ab3f2364ee4d1",
     "title": "Siatkarskie finały w Biskupcu zaczną się w Mikołajki",
     "event_date": "2026-12-06",
     "end_date": null,
@@ -105,6 +112,7 @@
     "first_seen": "2026-12-03T17:26:19"
   },
   {
+    "id": "38cdd44cc8ad49c4188b6045a6ed963b26838eb809d498fb3a6d66552fc9bdf3",
     "title": "TURNIEJ Z OKAZJI 75-LECIA KS MAZUR PISZ",
     "event_date": "2026-12-06",
     "end_date": null,
@@ -120,6 +128,7 @@
     "first_seen": "2026-12-04T19:17:41"
   },
   {
+    "id": "dd0259e2f0fc04dd8d26835cdf79c442501c7ed9a8c4a44a26782f06e4dfb032",
     "title": "Awangarda Volley Liga",
     "event_date": "2026-12-07",
     "end_date": null,
@@ -135,6 +144,7 @@
     "first_seen": "2026-12-03T17:27:36"
   },
   {
+    "id": "ec42cf8397552dae2cf9410034763b4302eec18157e1a286475c324b938b50a0",
     "title": "Mikołajkowy Turniej Piłki Siatkowej Kobiet",
     "event_date": "2026-12-12",
     "end_date": null,
@@ -150,6 +160,7 @@
     "first_seen": "2026-12-03T17:22:37"
   },
   {
+    "id": "5ae9b727789fefaa8c150fddc664316e8f05d73194772e47abe1a042e1a09f66",
     "title": "Puchar Polski w Kolarstwie Przełajowym",
     "event_date": "2026-12-12",
     "end_date": "2026-12-13",
@@ -165,6 +176,7 @@
     "first_seen": "2026-12-03T16:16:59"
   },
   {
+    "id": "34e6ff6913d750d0582fab234bfb43364fb866c5b51af72478086ba64fd16aef",
     "title": "Igrzyska Klas Trzecich Szkół Podstawowych Gminy Węgorzewo",
     "event_date": "2026-12-16",
     "end_date": null,
@@ -180,6 +192,7 @@
     "first_seen": "2026-12-04T19:22:06"
   },
   {
+    "id": "2942577f1a8a98a77b962d36cfabae96feb069799c772bc29efd83b78b9b971e",
     "title": "Master Liga: Turniej Halowej Piłki Nożnej",
     "event_date": "2026-12-17",
     "end_date": "2026-12-20",
@@ -195,6 +208,7 @@
     "first_seen": "2026-12-03T16:16:59"
   },
   {
+    "id": "ace7e2c5286116568027a581b841a290e6961ef2ead2794c98dcc0eddef406ac",
     "title": "Świąteczny Turniej Piłki Siatkowej Mężczyzn",
     "event_date": "2026-12-19",
     "end_date": null,
@@ -210,6 +224,7 @@
     "first_seen": "2026-12-03T17:22:37"
   },
   {
+    "id": "221b127ebdb987dc0c3aa0290b2efb15ac634cd75ee71b32718c2e8603e6d019",
     "title": "Świąteczny Mecz Gwiazd (piłka nożna) - Hala Miejska OSiR Węgorzewo",
     "event_date": "2026-12-27",
     "end_date": null,
@@ -225,6 +240,7 @@
     "first_seen": "2026-12-03T17:22:37"
   },
   {
+    "id": "4e76c60541b5012e87b174018518052b9690226fcc02c5b071155b7c630baf39",
     "title": "Ełcka Zmarzlina 2027",
     "event_date": "2027-01-09",
     "end_date": null,
@@ -240,6 +256,7 @@
     "first_seen": "2026-11-25T17:46:26"
   },
   {
+    "id": "68644dca8441ec3724f5872ee04b83cda71743ff0e84a5368a2bb4e741620ed8",
     "title": "Ferie z MOSiR-em",
     "event_date": "2027-01-18",
     "end_date": null,
@@ -255,6 +272,7 @@
     "first_seen": "2026-12-03T17:27:36"
   },
   {
+    "id": "cf3e1ffc2674024dc2059c9944bba82c437fcd4b766989047b8cd5f5402e025d",
     "title": "Bieg Piekarczyka",
     "event_date": "2027-06-05",
     "end_date": "2027-06-06",
@@ -270,6 +288,7 @@
     "first_seen": "2026-12-03T16:11:55"
   },
   {
+    "id": "607246fe74a573cee361437054967534750471dbc7059be2dcf80a67a4cd0ffb",
     "title": "Garmin Triathlon Tour",
     "event_date": "2027-07-05",
     "end_date": null,
@@ -285,6 +304,7 @@
     "first_seen": "2026-12-04T19:15:15"
   },
   {
+    "id": "bab832c7432a3d542067cf9d54d124b037a6e72cf18368a7837b0a0ff97ac171",
     "title": "Gołdap CUP w siatkówce plażowej mężczyzn",
     "event_date": "2027-08-08",
     "end_date": null,
@@ -300,6 +320,7 @@
     "first_seen": "2026-12-04T19:15:15"
   },
   {
+    "id": "46d2592f2e0c510e462870c207a54ea59d1460c0850044b0850d6bf2b078472e",
     "title": "Orient Gravel Maratony Kresowe",
     "event_date": "2027-08-15",
     "end_date": null,
@@ -315,6 +336,7 @@
     "first_seen": "2026-12-04T19:15:15"
   },
   {
+    "id": "3f2552700a13f8ca884ac7a134c0c2570c755f2b872677b20c1adf30ca90bb2f",
     "title": "Siatkarskie emocje na światowym poziomie",
     "event_date": "2027-09-01",
     "end_date": null,
@@ -330,6 +352,7 @@
     "first_seen": "2026-12-04T19:17:03"
   },
   {
+    "id": "8b767ad2d690db2e9c60ffb26243efa804a75b96f391bf5c004eee1281c3aad9",
     "title": "Bieg Po Zdrowie – Gołdapska Nocna Dycha",
     "event_date": "2027-09-05",
     "end_date": null,
@@ -345,6 +368,7 @@
     "first_seen": "2026-12-04T19:15:15"
   },
   {
+    "id": "e46a700185e6ac506f6e41947f8296ff04cc42d2639db632112ccccc8276e6fc",
     "title": "PKO Olsztyn Półmaraton 2027",
     "event_date": "2027-09-19",
     "end_date": null,
@@ -360,6 +384,7 @@
     "first_seen": "2026-12-03T17:23:54"
   },
   {
+    "id": "7e5b349292878a7a5ba2fc375e39ea766b5e93044eca9f95c57bc80e2b74b1fa",
     "title": "X BIEG NOCY LISTOPADOWEJ",
     "event_date": null,
     "end_date": null,

@@ -712,7 +712,7 @@ def export_db_to_json(conn: sqlite3.Connection, output_file: str = OUTPUT_JSON) 
     today = date.today().isoformat()
     rows = conn.execute(
         """
-        SELECT title, event_date, end_date, time, location, city, lat, lon, discipline,
+        SELECT event_key AS id, title, event_date, end_date, time, location, city, lat, lon, discipline,
                url, summary, source_page, first_seen
         FROM events
         WHERE event_date IS NULL OR substr(COALESCE(end_date, event_date), 1, 10) >= ?

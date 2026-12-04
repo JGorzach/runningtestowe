@@ -222,3 +222,6 @@ __marimo__/
 # Streamlit
 .streamlit/secrets.toml
 *.db.bak
+
+# backend: baza kont użytkowników (dane osobowe, nie commitować)
+backend/users.db*

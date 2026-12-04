@@ -2,13 +2,20 @@ import { useMemo, useState } from "react";
 import eventsData from "../../scraper⁄bazadanych/wydarzenia_sportowe.json";
 import { EventCard, type SportEvent } from "./components/EventCard";
 import { Button } from "@/components/ui/button";
-import { LocateFixed, MapPin } from "lucide-react";
+import { Bookmark, LocateFixed, LogOut, MapPin } from "lucide-react";
 import { CITIES, distanceKm, resolveEventCity, type Coords } from "@/lib/geo";
+import { useAuth } from "@/auth/AuthContext";
+import { AuthDialog } from "@/auth/AuthDialog";
 
 const ALL = "wszystkie";
 const NO_ORIGIN = "";
 const GEO_ORIGIN = "__geo__";
 const RADIUS_OPTIONS = [10, 25, 50, 75, 100, 150, 200, 300];
+
+/** Stały identyfikator wydarzenia (id z eksportu scrapera; dla starszych danych – złożony klucz). */
+function eventId(event: SportEvent): string {
+  return event.id ?? `${event.url ?? "brak-url"}|${event.title}|${event.event_date ?? ""}`;
+}
 
 /** Dzisiejsza data w strefie czasowej użytkownika, format YYYY-MM-DD (jak event_date). */
 function todayIsoLocal(): string {
@@ -34,6 +41,10 @@ export default function App() {
     () => allEvents.filter((event) => !isPastEvent(event, today)),
     [allEvents, today]
   );
+  const { user, loading: authLoading, savedIds, toggleSaved, openAuthDialog, logout } = useAuth();
+  const [savedOnly, setSavedOnly] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const showSavedOnly = savedOnly && user !== null;
   const [selectedDiscipline, setSelectedDiscipline] = useState<string>(ALL);
   const [origin, setOrigin] = useState<string>(NO_ORIGIN);
   const [geoCoords, setGeoCoords] = useState<Coords | null>(null);
@@ -87,7 +98,9 @@ export default function App() {
 
   const { filteredEvents, unlocatedCount } = useMemo(() => {
     const byDiscipline = eventsWithCity.filter(
-      ({ event }) => selectedDiscipline === ALL || event.discipline === selectedDiscipline
+      ({ event }) =>
+        (selectedDiscipline === ALL || event.discipline === selectedDiscipline) &&
+        (!showSavedOnly || savedIds.has(eventId(event)))
     );
     if (!originCoords) {
       return {
@@ -106,7 +119,24 @@ export default function App() {
         .sort((a, b) => a.distance! - b.distance!),
       unlocatedCount: withDistance.filter((e) => e.distance === null).length,
     };
-  }, [eventsWithCity, selectedDiscipline, originCoords, radiusKm]);
+  }, [eventsWithCity, selectedDiscipline, originCoords, radiusKm, showSavedOnly, savedIds]);
+
+  // zapisane, których nie ma już na liście (odbyły się albo zniknęły ze źródła)
+  const savedVisibleCount = events.filter((e) => savedIds.has(eventId(e))).length;
+  const savedGoneCount = savedIds.size - savedVisibleCount;
+
+  const handleToggleSave = async (event: SportEvent) => {
+    if (!user) {
+      openAuthDialog("login");
+      return;
+    }
+    setSaveError(null);
+    try {
+      await toggleSaved(eventId(event));
+    } catch (err) {
+      setSaveError(err instanceof Error ? err.message : "Nie udało się zapisać wydarzenia.");
+    }
+  };
 
   return (
     <div className="min-h-screen bg-background text-foreground">
@@ -115,10 +145,33 @@ export default function App() {
           <span className="text-2xl font-extrabold tracking-tight text-primary">
             RUN.ING
           </span>
-          <span className="text-sm text-muted-foreground">
-            Liczba wydarzeń:{" "}
-            <strong className="text-foreground">{filteredEvents.length}</strong>
-          </span>
+          <div className="flex items-center gap-3 text-sm">
+            <span className="text-muted-foreground">
+              Liczba wydarzeń:{" "}
+              <strong className="text-foreground">{filteredEvents.length}</strong>
+            </span>
+            {!authLoading &&
+              (user ? (
+                <>
+                  <span className="hidden text-muted-foreground sm:inline" title={user.email}>
+                    {user.email}
+                  </span>
+                  <Button size="sm" variant="outline" onClick={() => void logout()}>
+                    <LogOut className="mr-1 h-4 w-4" />
+                    Wyloguj
+                  </Button>
+                </>
+              ) : (
+                <>
+                  <Button size="sm" variant="ghost" onClick={() => openAuthDialog("login")}>
+                    Zaloguj się
+                  </Button>
+                  <Button size="sm" onClick={() => openAuthDialog("register")}>
+                    Załóż konto
+                  </Button>
+                </>
+              ))}
+          </div>
         </div>
       </header>
 
@@ -131,6 +184,27 @@ export default function App() {
             Znajdź wydarzenia sportowe dopasowane do Twoich dyscyplin i przejdź do zapisów na stronie organizatora.
           </p>
         </div>
+
+        {/* MOJE ZAPISANE WYDARZENIA */}
+        {user && (
+          <div className="flex flex-wrap items-center gap-3">
+            <Button
+              size="sm"
+              variant={showSavedOnly ? "default" : "outline"}
+              aria-pressed={showSavedOnly}
+              onClick={() => setSavedOnly((v) => !v)}
+            >
+              <Bookmark className="mr-1 h-4 w-4" />
+              Moje zapisane ({savedVisibleCount})
+            </Button>
+            {showSavedOnly && savedGoneCount > 0 && (
+              <span className="text-xs text-muted-foreground">
+                {savedGoneCount} zapisanych wydarzeń już się odbyło lub zniknęło ze źródła.
+              </span>
+            )}
+          </div>
+        )}
+        {saveError && <p className="text-sm text-destructive">{saveError}</p>}
 
         {/* FILTR DYSCYPLIN */}
         <nav aria-label="Filtr dyscyplin" className="flex flex-wrap gap-2">
@@ -207,20 +281,25 @@ export default function App() {
         >
           {filteredEvents.map(({ event, city, distance }) => (
             <EventCard
-              key={`${event.url ?? "brak-url"}|${event.title}|${event.event_date ?? ""}`}
+              key={eventId(event)}
               event={event}
               cityName={city?.name || null}
               distanceKm={distance}
+              saved={savedIds.has(eventId(event))}
+              onToggleSave={() => void handleToggleSave(event)}
             />
           ))}
         </section>
 
         {filteredEvents.length === 0 && (
           <p className="text-sm text-muted-foreground">
-            Brak wydarzeń dla wybranych filtrów.
+            {showSavedOnly && savedVisibleCount === 0
+              ? "Nie masz jeszcze zapisanych nadchodzących wydarzeń. Kliknij „Zapisz” na karcie wydarzenia."
+              : "Brak wydarzeń dla wybranych filtrów."}
           </p>
         )}
       </main>
+      <AuthDialog />
     </div>
   );
 }
