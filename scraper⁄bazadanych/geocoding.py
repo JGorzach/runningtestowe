@@ -11,8 +11,7 @@ Współrzędne:
   2. cache w tabeli ``geocode_cache`` (także zapamiętane "nie znaleziono"),
   3. Wikidata (P625), z preferencją miejscowości w województwie VOIVODESHIP_QID.
 
-Uruchomienie samodzielne uzupełnia brakujące lokalizacje w bazie i eksportuje JSON:
-    python geocoding.py
+Uzupełnienie lokalizacji w istniejącej bazie (bez scrapowania): python clean_data.py
 """
 
 import os
@@ -326,18 +325,3 @@ def backfill_event_locations(conn: sqlite3.Connection, use_network: bool = True)
             client.close()
     return updated
 
-
-if __name__ == "__main__":
-    # Uzupełnij lokalizacje w istniejącej bazie i wyeksportuj JSON (bez scrapowania).
-    from event_dates import backfill_end_dates
-    from scraper import OUTPUT_JSON, export_db_to_json, init_db
-
-    connection = init_db(DB_PATH)
-    try:
-        print(f"Uzupełniono end_date: {backfill_end_dates(connection)}")
-        filled = backfill_event_locations(connection)
-        missing = connection.execute("SELECT count(*) FROM events WHERE lat IS NULL").fetchone()[0]
-        total = export_db_to_json(connection, OUTPUT_JSON)
-        print(f"Uzupełniono lokalizację: {filled}, bez współrzędnych: {missing}, wyeksportowano: {total}")
-    finally:
-        connection.close()

@@ -146,7 +146,7 @@ _PL_TRANS = str.maketrans("ąćęłńóśźż", "acelnoszz")
 
 # Kolejność od najbardziej szczegółowych do ogólnych
 DISCIPLINE_RULES: list[tuple[str, tuple[str, ...]]] = [
-    ("sporty zimowe", ("narciar", "biegowk", "lyzw", "hokej", "morsow", "morsy", "snowboard", "lodowisk")),
+    ("sporty zimowe", ("narciar", "biegowk", "lyzw", "hokej", "morsow", "morsy", "snowboard", "lodow")),
     ("nordic walking", ("nordic", "z kijkami")),
     ("bieganie", ("marszobieg", "maraton", "polmaraton", "bieg", "cross", "sztafet", "triathlon", "duathlon", "trail", "parkrun")),
     ("piłka ręczna", ("reczn", "szczypiorn")),
@@ -183,6 +183,25 @@ def normalize_discipline(raw: Optional[str]) -> str:
             return canonical
 
     return "inne"
+
+
+def normalize_db_disciplines(conn: sqlite3.Connection) -> dict[str, str]:
+    """Sprowadza dyscypliny zapisanych wydarzeń do kanonicznych nazw (np. "Biegi" -> "bieganie").
+
+    Stare wpisy mogły trafić do bazy przed normalizacją, a upsert nie nadpisuje ich nazwy,
+    gdy nowa wartość to "inne". Zwraca mapę zmian {stara nazwa: nowa nazwa}.
+    """
+    changes: dict[str, str] = {}
+    rows = conn.execute("SELECT event_key, discipline, title FROM events").fetchall()
+    for event_key, discipline, title in rows:
+        fixed = normalize_discipline(discipline)
+        if fixed == "inne":
+            fixed = normalize_discipline(title)
+        if fixed != discipline:
+            conn.execute("UPDATE events SET discipline = ? WHERE event_key = ?", (fixed, event_key))
+            changes[discipline] = fixed
+    conn.commit()
+    return changes
 
 
 class DailyQuotaExhaustedError(Exception):
@@ -1797,6 +1816,7 @@ async def scrape_municipalities(urls: list[str]):
         print("\n[STOP] Przerwano ręcznie.")
     finally:
         await lazy_crawler.close()
+        normalize_db_disciplines(conn)
         backfill_end_dates(conn)
         located = backfill_event_locations(conn)
         if located:
