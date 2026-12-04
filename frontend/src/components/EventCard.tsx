@@ -24,9 +24,11 @@ export interface SportEvent {
 
 interface EventCardProps {
   event: SportEvent;
+  cityName?: string | null;
+  distanceKm?: number | null;
 }
 
-export function EventCard({ event }: EventCardProps) {
+export function EventCard({ event, cityName, distanceKm }: EventCardProps) {
   const formattedDate = event.event_date
     ? new Date(event.event_date).toLocaleDateString("pl-PL", {
         day: "numeric",
@@ -43,6 +45,9 @@ export function EventCard({ event }: EventCardProps) {
             <Badge variant="secondary" className="capitalize">
               {event.discipline}
             </Badge>
+            {distanceKm != null && (
+              <Badge variant="outline">~{Math.round(distanceKm)} km</Badge>
+            )}
           </div>
           <CardTitle className="text-lg leading-snug">
             {event.title}
@@ -65,7 +70,12 @@ export function EventCard({ event }: EventCardProps) {
 
             <div className="flex items-center gap-2">
               <MapPin className="h-4 w-4 shrink-0 text-primary" />
-              <span>{event.location ?? "Lokalizacja nieokreślona"}</span>
+              <span>
+                {event.location ?? "Lokalizacja nieokreślona"}
+                {cityName &&
+                  !(event.location ?? "").toLowerCase().includes(cityName.toLowerCase()) &&
+                  ` (${cityName})`}
+              </span>
             </div>
           </div>
 
