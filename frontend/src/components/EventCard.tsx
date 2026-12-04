@@ -13,6 +13,8 @@ import { cn } from "@/lib/utils";
 export interface SportEvent {
   title: string;
   event_date: string | null;
+  /** Ostatni dzień wydarzenia wielodniowego; null dla jednodniowych. */
+  end_date?: string | null;
   time: string | null;
   location: string | null;
   /** Uzupełniane przez scraper (geocoding.py); starsze dane mogą ich nie mieć. */
@@ -26,6 +28,22 @@ export interface SportEvent {
   first_seen: string;
 }
 
+const dateFmt = (iso: string, opts: Intl.DateTimeFormatOptions) =>
+  new Date(`${iso.slice(0, 10)}T12:00:00`).toLocaleDateString("pl-PL", opts);
+
+/** "5 grudnia 2026", "12–13 grudnia 2026", "30 listopada – 2 grudnia 2026", "31 grudnia 2026 – 2 stycznia 2027" */
+function formatDateRange(start: string | null, end: string | null): string {
+  if (!start) return "Data nieokreślona";
+  const full: Intl.DateTimeFormatOptions = { day: "numeric", month: "long", year: "numeric" };
+  if (!end || end.slice(0, 10) <= start.slice(0, 10)) return dateFmt(start, full);
+
+  const [sy, sm] = start.split("-");
+  const [ey, em] = end.split("-");
+  if (sy !== ey) return `${dateFmt(start, full)} – ${dateFmt(end, full)}`;
+  if (sm !== em) return `${dateFmt(start, { day: "numeric", month: "long" })} – ${dateFmt(end, full)}`;
+  return `${dateFmt(start, { day: "numeric" })}–${dateFmt(end, full)}`;
+}
+
 interface EventCardProps {
   event: SportEvent;
   cityName?: string | null;
@@ -33,13 +51,7 @@ interface EventCardProps {
 }
 
 export function EventCard({ event, cityName, distanceKm }: EventCardProps) {
-  const formattedDate = event.event_date
-    ? new Date(event.event_date).toLocaleDateString("pl-PL", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
-    : "Data nieokreślona";
+  const formattedDate = formatDateRange(event.event_date, event.end_date ?? null);
 
   return (
     <Card className="flex flex-col justify-between transition-shadow hover:shadow-md">

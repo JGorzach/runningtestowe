@@ -17,9 +17,13 @@ function todayIsoLocal(): string {
   return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
-/** Wydarzenie się odbyło, jeśli jego data jest wcześniejsza niż dziś. Brak daty = nie ukrywamy. */
+/**
+ * Wydarzenie się odbyło, jeśli jego ostatni dzień (end_date, a dla jednodniowych event_date)
+ * jest wcześniejszy niż dziś. Brak daty = nie ukrywamy.
+ */
 function isPastEvent(event: SportEvent, today: string): boolean {
-  return event.event_date != null && event.event_date.slice(0, 10) < today;
+  const lastDay = event.end_date ?? event.event_date;
+  return lastDay != null && lastDay.slice(0, 10) < today;
 }
 
 export default function App() {

@@ -329,10 +329,12 @@ def backfill_event_locations(conn: sqlite3.Connection, use_network: bool = True)
 
 if __name__ == "__main__":
     # Uzupełnij lokalizacje w istniejącej bazie i wyeksportuj JSON (bez scrapowania).
+    from event_dates import backfill_end_dates
     from scraper import OUTPUT_JSON, export_db_to_json, init_db
 
     connection = init_db(DB_PATH)
     try:
+        print(f"Uzupełniono end_date: {backfill_end_dates(connection)}")
         filled = backfill_event_locations(connection)
         missing = connection.execute("SELECT count(*) FROM events WHERE lat IS NULL").fetchone()[0]
         total = export_db_to_json(connection, OUTPUT_JSON)
