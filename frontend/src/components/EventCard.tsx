@@ -16,7 +16,7 @@ export interface SportEvent {
   time: string | null;
   location: string | null;
   discipline: string;
-  url: string;
+  url: string | null;
   summary: string;
   source_page: string;
   first_seen: string;
@@ -76,6 +76,7 @@ export function EventCard({ event }: EventCardProps) {
       </div>
 
       <CardFooter className="pt-2">
+        {event.url && (
         <a
           href={event.url}
           target="_blank"
@@ -85,6 +86,7 @@ export function EventCard({ event }: EventCardProps) {
           Przejdź do strony wydarzenia
           <ExternalLink className="ml-2 h-4 w-4" />
         </a>
+        )}
       </CardFooter>
     </Card>
   );

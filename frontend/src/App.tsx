@@ -71,7 +71,10 @@ export default function App() {
           className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3"
         >
           {filteredEvents.map((event) => (
-            <EventCard key={event.url} event={event} />
+            <EventCard
+              key={`${event.url ?? "brak-url"}|${event.title}|${event.event_date ?? ""}`}
+              event={event}
+            />
           ))}
         </section>
 
