@@ -655,13 +655,17 @@ def delete_event(conn: sqlite3.Connection, event: SportEvent, source_page: str) 
 
 
 def export_db_to_json(conn: sqlite3.Connection, output_file: str = OUTPUT_JSON) -> int:
+    """Eksportuje nadchodzące wydarzenia (oraz te bez daty). Zakończone zostają w bazie jako historia."""
+    today = date.today().isoformat()
     rows = conn.execute(
         """
         SELECT title, event_date, time, location, city, lat, lon, discipline,
                url, summary, source_page, first_seen
         FROM events
+        WHERE event_date IS NULL OR substr(event_date, 1, 10) >= ?
         ORDER BY event_date IS NULL, event_date ASC, title ASC
-        """
+        """,
+        (today,),
     ).fetchall()
     data = [dict(row) for row in rows]
     with open(output_file, "w", encoding="utf-8") as f:

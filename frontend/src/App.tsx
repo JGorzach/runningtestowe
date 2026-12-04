@@ -10,8 +10,26 @@ const NO_ORIGIN = "";
 const GEO_ORIGIN = "__geo__";
 const RADIUS_OPTIONS = [10, 25, 50, 75, 100, 150, 200, 300];
 
+/** Dzisiejsza data w strefie czasowej użytkownika, format YYYY-MM-DD (jak event_date). */
+function todayIsoLocal(): string {
+  const now = new Date();
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+}
+
+/** Wydarzenie się odbyło, jeśli jego data jest wcześniejsza niż dziś. Brak daty = nie ukrywamy. */
+function isPastEvent(event: SportEvent, today: string): boolean {
+  return event.event_date != null && event.event_date.slice(0, 10) < today;
+}
+
 export default function App() {
-  const events: SportEvent[] = eventsData;
+  const allEvents: SportEvent[] = eventsData;
+  const today = todayIsoLocal();
+  // zakończone wydarzenia nie trafiają na stronę (dzisiejsze są jeszcze widoczne)
+  const events = useMemo(
+    () => allEvents.filter((event) => !isPastEvent(event, today)),
+    [allEvents, today]
+  );
   const [selectedDiscipline, setSelectedDiscipline] = useState<string>(ALL);
   const [origin, setOrigin] = useState<string>(NO_ORIGIN);
   const [geoCoords, setGeoCoords] = useState<Coords | null>(null);
