@@ -15,6 +15,10 @@ export interface SportEvent {
   event_date: string | null;
   time: string | null;
   location: string | null;
+  /** Uzupełniane przez scraper (geocoding.py); starsze dane mogą ich nie mieć. */
+  city?: string | null;
+  lat?: number | null;
+  lon?: number | null;
   discipline: string;
   url: string | null;
   summary: string;

@@ -18,9 +18,19 @@ export default function App() {
   const [geoError, setGeoError] = useState<string | null>(null);
   const [radiusKm, setRadiusKm] = useState<number>(50);
 
-  // miasto każdego wydarzenia ustalane raz
+  // lokalizacja z danych scrapera (city/lat/lon); dla starszych danych – dopasowanie po tekście
   const eventsWithCity = useMemo(
-    () => events.map((event) => ({ event, city: resolveEventCity(event) })),
+    () =>
+      events.map((event) => {
+        if (event.lat != null && event.lon != null) {
+          return {
+            event,
+            city: { name: event.city ?? "", lat: event.lat, lon: event.lon },
+          };
+        }
+        const city = resolveEventCity(event);
+        return { event, city: city && { name: city.name, lat: city.lat, lon: city.lon } };
+      }),
     [events]
   );
 
@@ -177,7 +187,7 @@ export default function App() {
             <EventCard
               key={`${event.url ?? "brak-url"}|${event.title}|${event.event_date ?? ""}`}
               event={event}
-              cityName={city?.name ?? null}
+              cityName={city?.name || null}
               distanceKm={distance}
             />
           ))}

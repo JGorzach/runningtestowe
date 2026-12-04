@@ -23,6 +23,8 @@ from crawl4ai import AsyncWebCrawler, BrowserConfig, CacheMode, CrawlerRunConfig
 from litellm import acompletion
 from pydantic import BaseModel, Field, ValidationError, field_validator, model_validator
 
+from geocoding import backfill_event_locations, get_coordinates, init_geocode_cache, resolve_city
+
 litellm.suppress_debug_info = True
 litellm.drop_params = True
 
@@ -294,6 +296,7 @@ class SportEvent(BaseModel):
     event_date: Optional[str] = None
     time: Optional[str] = None
     location: Optional[str] = None
+    city: Optional[str] = None
     discipline: DisciplineType = "inne"
     url: Optional[str] = None
     summary: Optional[str] = ""
@@ -334,6 +337,7 @@ class EventDetails(BaseModel):
     event_date: Optional[str] = None
     time: Optional[str] = None
     location: Optional[str] = None
+    city: Optional[str] = None
     summary: Optional[str] = None
 
 
@@ -416,6 +420,9 @@ def init_db(db_path: str = DB_PATH) -> sqlite3.Connection:
             event_date TEXT,
             time TEXT,
             location TEXT,
+            city TEXT,
+            lat REAL,
+            lon REAL,
             discipline TEXT NOT NULL,
             url TEXT,
             summary TEXT NOT NULL,
@@ -432,6 +439,13 @@ def init_db(db_path: str = DB_PATH) -> sqlite3.Connection:
             conn.execute(f"ALTER TABLE pages ADD COLUMN {col} TEXT")
         except sqlite3.OperationalError:
             pass
+    # migracja starszych baz: lokalizacja wydarzeń
+    for col, col_type in (("city", "TEXT"), ("lat", "REAL"), ("lon", "REAL")):
+        try:
+            conn.execute(f"ALTER TABLE events ADD COLUMN {col} {col_type}")
+        except sqlite3.OperationalError:
+            pass
+    init_geocode_cache(conn)
     conn.commit()
     return conn
 
@@ -577,18 +591,31 @@ def upsert_event(conn: sqlite3.Connection, event: SportEvent, source_page: str) 
         discipline = normalize_discipline(event.title)
     summary = (event.summary or "").strip()
 
+    # miasto ustalane lokalnie; współrzędne ze słownika/cache (Wikidata dopiero w backfill przed eksportem)
+    city = resolve_city(
+        conn, llm_city=event.city, location=event.location, title=event.title,
+        summary=summary, url=event.url, source_page=source_page,
+    )
+    coords = get_coordinates(conn, city)
+    lat, lon = coords if coords else (None, None)
+
     conn.execute(
         """
         INSERT INTO events (
-            event_key, title, event_date, time, location, discipline,
+            event_key, title, event_date, time, location, city, lat, lon, discipline,
             url, summary, source_page, first_seen, last_seen
         )
-        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
         ON CONFLICT(event_key) DO UPDATE SET
             title = excluded.title,
             event_date = COALESCE(excluded.event_date, events.event_date),
             time = COALESCE(excluded.time, events.time),
             location = COALESCE(excluded.location, events.location),
+            city = COALESCE(excluded.city, events.city),
+            lat = CASE WHEN excluded.lat IS NOT NULL THEN excluded.lat
+                       WHEN excluded.city IS NULL OR excluded.city = events.city THEN events.lat END,
+            lon = CASE WHEN excluded.lat IS NOT NULL THEN excluded.lon
+                       WHEN excluded.city IS NULL OR excluded.city = events.city THEN events.lon END,
             discipline = CASE
                 WHEN excluded.discipline != 'inne' THEN excluded.discipline
                 ELSE events.discipline
@@ -606,6 +633,9 @@ def upsert_event(conn: sqlite3.Connection, event: SportEvent, source_page: str) 
             event.event_date,
             event.time,
             event.location,
+            city,
+            lat,
+            lon,
             discipline,
             event.url,
             summary,
@@ -627,7 +657,8 @@ def delete_event(conn: sqlite3.Connection, event: SportEvent, source_page: str) 
 def export_db_to_json(conn: sqlite3.Connection, output_file: str = OUTPUT_JSON) -> int:
     rows = conn.execute(
         """
-        SELECT title, event_date, time, location, discipline, url, summary, source_page, first_seen
+        SELECT title, event_date, time, location, city, lat, lon, discipline,
+               url, summary, source_page, first_seen
         FROM events
         ORDER BY event_date IS NULL, event_date ASC, title ASC
         """
@@ -1114,6 +1145,7 @@ async def extract_batch_events(
         f"Zwróć JSON: {{\"events\": [{{\"site_id\": \"S1\", \"title\": \"...\", "
         f"\"article_type\": \"zapowiedz_wydarzenia\", \"event_date\": \"YYYY-MM-DD lub null\", "
         f"\"time\": \"HH:MM lub null\", \"location\": \"... lub null\", "
+        f"\"city\": \"miejscowość wydarzenia w mianowniku lub null\", "
         f"\"discipline\": \"WYŁĄCZNIE jedna wartość z: {allowed_str}\", "
         f"\"url\": \"czysty URL z linii\", \"summary\": \"1 zdanie\"}}]}}.\n"
         f"Nie wpisuj daty publikacji jako event_date. Brak wydarzeń => {{\"events\": []}}.\n\n"
@@ -1287,7 +1319,8 @@ async def extract_detail_from_text(
         f"Dzisiaj jest {today}. Artykuł: \"{event_title}\".\n"
         f"Zwróć JSON: {{\"is_upcoming_sport_event\": true/false, \"rejection_reason\": \"... lub null\", "
         f"\"event_date\": \"YYYY-MM-DD lub null\", \"time\": \"HH:MM lub null\", "
-        f"\"location\": \"... lub null\", \"summary\": \"1 zdanie lub null\"}}.\n"
+        f"\"location\": \"... lub null\", \"city\": \"miejscowość wydarzenia w mianowniku lub null\", "
+        f"\"summary\": \"1 zdanie lub null\"}}.\n"
         f"Ustaw is_upcoming_sport_event=false dla relacji/wyników z przeszłości, sukcesów, remontów/inwestycji, "
         f"przetargów, konkursów ofert i wydarzeń czysto kulturalnych. "
         f"Jeśli tekst tylko odsyła do plakatu/grafiki, zostaw true. Nie podawaj daty publikacji jako event_date.\n\n"
@@ -1322,7 +1355,8 @@ async def extract_details_from_posters(
         f"1. Odczytaj z plakatu napisy z datą, godziną startu i miejscem -> wpisz dosłownie do \"poster_raw_text\".\n"
         f"2. Zwróć JSON: {{\"is_upcoming_sport_event\": true/false, \"rejection_reason\": \"... lub null\", "
         f"\"poster_raw_text\": \"... lub null\", \"event_date\": \"YYYY-MM-DD lub null\", "
-        f"\"time\": \"HH:MM lub null\", \"location\": \"... lub null\", \"summary\": \"1 zdanie lub null\"}}.\n"
+        f"\"time\": \"HH:MM lub null\", \"location\": \"... lub null\", "
+        f"\"city\": \"miejscowość wydarzenia w mianowniku lub null\", \"summary\": \"1 zdanie lub null\"}}.\n"
         f"Ustaw is_upcoming_sport_event=false dla relacji z przeszłości, remontów lub nie-sportu. Nie zgaduj."
     )
 
@@ -1356,6 +1390,8 @@ def _merge_details(event: SportEvent, details: EventDetails) -> None:
         event.time = details.time
     if not event.location and details.location:
         event.location = details.location
+    if not event.city and details.city:
+        event.city = details.city
     if details.summary and len(details.summary.strip()) > len((event.summary or "").strip()):
         event.summary = details.summary.strip()
     if event.discipline == "inne":
@@ -1730,6 +1766,9 @@ async def scrape_municipalities(urls: list[str]):
         print("\n[STOP] Przerwano ręcznie.")
     finally:
         await lazy_crawler.close()
+        located = backfill_event_locations(conn)
+        if located:
+            print(f"[GEO] Uzupełniono współrzędne dla {located} wydarzeń.")
         total_exported = export_db_to_json(conn, OUTPUT_JSON)
         conn.close()
         total_tokens = stats["prompt_tokens"] + stats["completion_tokens"]
