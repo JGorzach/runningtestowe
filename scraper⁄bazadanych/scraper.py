@@ -97,7 +97,7 @@ SPORT_STEMS_RE = re.compile(
     r"(bieg|marszobieg|turniej|mecz|rajd|zawod|puchar|maraton|półmaraton|polmaraton|"
     r"siatk|piłk|pilk|koszyk|tenis|badminton|rower|mtb|kolar|pływ|plyw|basen|lodowisk|"
     r"łyżw|lyzw|nordic|marsz|szach|boks|judo|karate|zapas|taekwondo|mma|fitness|zumba|"
-    r"joga|pilates|hokej|triathlon|duathlon|spływ|splyw|kajak|żegl|zegl|regat|wędkar|"
+    r"joga|pilates|hokej|triathlon|triatlon|duathlon|duatlon|aquathlon|akwatlon|spływ|splyw|kajak|żegl|zegl|regat|wędkar|"
     r"wedkar|strzel|łucznic|lucznic|sport|rekreac|olimpiad|spartakiad|liga|ligow|"
     r"mistrzostw|grand prix|cross|orlik|osir|mosir|csir|gosir|stadion|halow|morsow|"
     r"morsy|narciar|biegówk|biegowk|wspinaczk|lekkoatlet|sztafet|ergometr|trening|sparing)",
@@ -122,6 +122,7 @@ DEDICATED_CALENDAR_PATH_HINTS = ("kalendarz", "calendar", "events", "imprez", "w
 # --- SŁOWNIK I NORMALIZACJA DYSCYPLIN ---
 DisciplineType = Literal[
     "bieganie",
+    "triathlon",
     "nordic walking",
     "piłka nożna",
     "siatkówka",
@@ -145,16 +146,21 @@ ALLOWED_DISCIPLINES = get_args(DisciplineType)
 _PL_TRANS = str.maketrans("ąćęłńóśźż", "acelnoszz")
 
 # Kolejność od najbardziej szczegółowych do ogólnych
+# Dyscypliny wielosportowe: rdzenie pasują też do "pływanie", "bieganie" czy "sporty wodne",
+# dlatego sprawdzane są jako pierwsze, a tytuł z tymi rdzeniami ma pierwszeństwo nad wyborem LLM.
+TRIATHLON_STEMS = ("triathlon", "triatlon", "duathlon", "duatlon", "aquathlon", "akwatlon")
+
 DISCIPLINE_RULES: list[tuple[str, tuple[str, ...]]] = [
+    ("triathlon", TRIATHLON_STEMS),
     ("sporty zimowe", ("narciar", "biegowk", "lyzw", "hokej", "morsow", "morsy", "snowboard", "lodow")),
     ("nordic walking", ("nordic", "z kijkami")),
-    ("bieganie", ("marszobieg", "maraton", "polmaraton", "bieg", "cross", "sztafet", "triathlon", "duathlon", "trail", "parkrun")),
+    ("bieganie", ("marszobieg", "maraton", "polmaraton", "bieg", "cross", "sztafet", "trail", "parkrun")),
     ("piłka ręczna", ("reczn", "szczypiorn")),
     ("siatkówka", ("siatk", "volleyball")),
     ("koszykówka", ("koszyk", "basket", "3x3")),
     ("piłka nożna", ("pilk", "nozn", "futsal", "halowk", "football", "orlik")),
     ("kolarstwo", ("kolar", "rower", "mtb", "gravel", "szosow")),
-    ("pływanie", ("plywa", "basen", "aquathlon")),
+    ("pływanie", ("plywa", "basen")),
     ("sporty wodne", ("kajak", "splyw", "zeglar", "regat", "wioslar", "sup", "motorowod")),
     ("tenis stołowy", ("tenis stolow", "stolow", "ping-pong", "ping pong", "pingpong")),
     ("tenis i badminton", ("tenis", "badminton", "squash", "padel")),
@@ -194,14 +200,28 @@ def normalize_db_disciplines(conn: sqlite3.Connection) -> dict[str, str]:
     changes: dict[str, str] = {}
     rows = conn.execute("SELECT event_key, discipline, title FROM events").fetchall()
     for event_key, discipline, title in rows:
-        fixed = normalize_discipline(discipline)
-        if fixed == "inne":
-            fixed = normalize_discipline(title)
+        fixed = resolve_discipline(discipline, title)
         if fixed != discipline:
             conn.execute("UPDATE events SET discipline = ? WHERE event_key = ?", (fixed, event_key))
             changes[discipline] = fixed
     conn.commit()
     return changes
+
+
+TITLE_OVERRIDE_DISCIPLINES = ("triathlon",)
+
+
+def resolve_discipline(raw: Optional[str], title: Optional[str]) -> str:
+    """Dyscyplina wydarzenia: wybór LLM znormalizowany, z dwoma wyjątkami:
+    - tytuł z rdzeniem dyscypliny z TITLE_OVERRIDE_DISCIPLINES wygrywa (np. "Garmin Triathlon Tour"
+      opisany przez LLM jako "sporty wodne" -> "triathlon"),
+    - gdy LLM dał "inne", próbujemy wywnioskować dyscyplinę z tytułu.
+    """
+    from_title = normalize_discipline(title)
+    if from_title in TITLE_OVERRIDE_DISCIPLINES:
+        return from_title
+    discipline = normalize_discipline(raw)
+    return from_title if discipline == "inne" else discipline
 
 
 class DailyQuotaExhaustedError(Exception):
@@ -352,10 +372,7 @@ class SportEvent(BaseModel):
 
     @model_validator(mode="after")
     def _infer_discipline_from_title(self):
-        if self.discipline == "inne":
-            inferred = normalize_discipline(self.title)
-            if inferred != "inne":
-                self.discipline = inferred
+        self.discipline = resolve_discipline(self.discipline, self.title)
         return self
 
 
@@ -622,9 +639,7 @@ def upsert_event(conn: sqlite3.Connection, event: SportEvent, source_page: str) 
     event_key = make_event_key(event, source_page)
     exists = conn.execute("SELECT 1 FROM events WHERE event_key = ?", (event_key,)).fetchone()
 
-    discipline = normalize_discipline(event.discipline)
-    if discipline == "inne":
-        discipline = normalize_discipline(event.title)
+    discipline = resolve_discipline(event.discipline, event.title)
     summary = (event.summary or "").strip()
 
     # miasto ustalane lokalnie; współrzędne ze słownika/cache (Wikidata dopiero w backfill przed eksportem)
