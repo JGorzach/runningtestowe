@@ -10,6 +10,28 @@ export interface UserEvent extends SportEvent {
   id: string;
   added_by: string;
   can_delete: boolean;
+  /** ukryte po zgłoszeniach – widzi je tylko autor i administrator */
+  hidden: boolean;
+}
+
+export const REPORT_REASONS = {
+  broken_link: "Link nie działa",
+  wrong_link: "Link prowadzi do niewłaściwej strony",
+  personal_data: "Zawiera czyjeś dane osobowe",
+  wrong_info: "Błędne informacje (data, miejsce, opis)",
+  fake: "Spam lub nieprawdziwe wydarzenie",
+  other: "Inny problem",
+} as const;
+export type ReportReason = keyof typeof REPORT_REASONS;
+
+export interface ReportedEvent {
+  event_id: string;
+  title: string;
+  url: string | null;
+  added_by: string | null;
+  hidden: boolean;
+  exists: boolean;
+  reports: { reason: ReportReason; reason_label: string; details: string | null; reporter: string; created_at: string }[];
 }
 
 export interface NewEvent {
@@ -54,6 +76,7 @@ const FIELD_NAMES: Record<string, string> = {
   event_date: "Data",
   end_date: "Data zakończenia",
   url: "Link",
+  details: "Opis problemu",
 };
 
 /** Zamienia odpowiedź błędu FastAPI (tekst albo lista błędów walidacji) na czytelny komunikat. */
@@ -121,4 +144,10 @@ export const api = {
   createUserEvent: (event: NewEvent) => request<UserEvent>("/api/user-events", post(event)),
   deleteUserEvent: (eventId: string) =>
     request<null>(`/api/user-events/${encodeURIComponent(eventId)}`, { method: "DELETE" }),
+
+  report: (eventId: string, reason: ReportReason, details: string | null) =>
+    request<{ hidden: boolean }>("/api/reports", post({ event_id: eventId, reason, details })),
+  adminReports: () => request<ReportedEvent[]>("/api/admin/reports"),
+  resolveReport: (eventId: string, action: "dismiss" | "hide" | "delete") =>
+    request<null>(`/api/admin/reports/${encodeURIComponent(eventId)}/resolve`, post({ action })),
 };

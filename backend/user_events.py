@@ -111,9 +111,11 @@ class UserEventOut(BaseModel):
     first_seen: str
     added_by: str
     can_delete: bool = False
+    # ukryte po zgłoszeniach – widzi je tylko autor i administrator
+    hidden: bool = False
 
 
-def _event_out(row: sqlite3.Row, viewer: Optional[sqlite3.Row]) -> UserEventOut:
+def _event_out(row: sqlite3.Row, viewer: Optional[sqlite3.Row], hidden: bool = False) -> UserEventOut:
     return UserEventOut(
         id=f"u-{row['id']}",
         title=row["title"],
@@ -130,6 +132,7 @@ def _event_out(row: sqlite3.Row, viewer: Optional[sqlite3.Row]) -> UserEventOut:
         first_seen=row["created_at"],
         added_by=row["username"],
         can_delete=viewer is not None and (viewer["id"] == row["user_id"] or is_admin(viewer)),
+        hidden=hidden,
     )
 
 
@@ -146,14 +149,24 @@ def list_disciplines() -> list[str]:
 
 @router.get("/user-events", response_model=list[UserEventOut])
 def list_user_events(viewer: Optional[sqlite3.Row] = Depends(current_user_optional)) -> list[UserEventOut]:
-    """Nadchodzące i trwające wydarzenia dodane przez użytkowników (publiczne)."""
+    """Nadchodzące i trwające wydarzenia dodane przez użytkowników (publiczne).
+
+    Ukryte po zgłoszeniach widzi tylko ich autor i administrator (z oznaczeniem hidden)."""
     today = date.today().isoformat()
     with db() as conn:
         rows = conn.execute(
             _SELECT + " WHERE COALESCE(user_events.end_date, user_events.event_date) >= ? ORDER BY event_date",
             (today,),
         ).fetchall()
-    return [_event_out(row, viewer) for row in rows]
+        hidden = {r["event_id"] for r in conn.execute("SELECT event_id FROM hidden_events")}
+    admin = viewer is not None and is_admin(viewer)
+    result = []
+    for row in rows:
+        is_hidden = f"u-{row['id']}" in hidden
+        if is_hidden and not (admin or (viewer is not None and viewer["id"] == row["user_id"])):
+            continue
+        result.append(_event_out(row, viewer, is_hidden))
+    return result
 
 
 @router.post("/user-events", response_model=UserEventOut, status_code=status.HTTP_201_CREATED)
@@ -207,3 +220,8 @@ def delete_user_event(event_id: str, user: sqlite3.Row = Depends(current_user)) 
             raise HTTPException(status.HTTP_403_FORBIDDEN, "Możesz usuwać tylko własne wydarzenia.")
         conn.execute("DELETE FROM user_events WHERE id = ?", (int(match.group(1)),))
         conn.execute("DELETE FROM saved_events WHERE event_id = ?", (event_id,))
+        conn.execute("DELETE FROM hidden_events WHERE event_id = ?", (event_id,))
+        conn.execute(
+            "UPDATE event_reports SET status = 'accepted', resolved_at = ? WHERE event_id = ? AND status = 'open'",
+            (now().isoformat(timespec="seconds"), event_id),
+        )

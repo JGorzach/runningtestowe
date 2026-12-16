@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { EventCard, type SportEvent } from "./components/EventCard";
 import { Button } from "@/components/ui/button";
-import { Bookmark, LocateFixed, LogOut, MapPin, Plus, UserRound } from "lucide-react";
+import { Bookmark, Flag, LocateFixed, LogOut, MapPin, Plus, UserRound } from "lucide-react";
 import { CITIES, distanceKm, resolveEventCity, type Coords } from "@/lib/geo";
 import { useAuth } from "@/auth/AuthContext";
 import { AuthDialog } from "@/auth/AuthDialog";
 import { AddEventDialog } from "@/components/AddEventDialog";
 import { ThemeToggle } from "@/components/ThemeToggle";
+import { ReportDialog } from "@/components/ReportDialog";
+import { AdminReportsDialog } from "@/components/AdminReportsDialog";
 import { api, type UserEvent } from "@/lib/api";
 
 const ALL = "wszystkie";
@@ -38,7 +40,10 @@ function isPastEvent(event: SportEvent, today: string): boolean {
 export default function App() {
   const { user, loading: authLoading, savedIds, toggleSaved, openAuthDialog, logout } = useAuth();
 
-  // wydarzenia dodane przez użytkowników (backend); can_delete zależy od zalogowanego, więc odświeżamy po zmianie konta
+  // zwiększane, gdy trzeba pobrać listy od nowa (np. wydarzenie ukryte po zgłoszeniu)
+  const [reloadKey, setReloadKey] = useState(0);
+  const reload = useCallback(() => setReloadKey((k) => k + 1), []);
+
   // wydarzenia ze scrapera – pobierane przy otwarciu strony, więc zawsze aktualne po ostatnim scrapowaniu
   const [scrapedEvents, setScrapedEvents] = useState<SportEvent[]>([]);
   const [eventsStatus, setEventsStatus] = useState<"loading" | "ok" | "error">("loading");
@@ -50,10 +55,11 @@ export default function App() {
         setEventsStatus("ok");
       })
       .catch(() => setEventsStatus("error"));
-  }, []);
+  }, [reloadKey]);
 
   const [userEvents, setUserEvents] = useState<UserEvent[]>([]);
   const [addEventOpen, setAddEventOpen] = useState(false);
+  // wydarzenia dodane przez użytkowników; can_delete i hidden zależą od zalogowanego, więc odświeżamy po zmianie konta
   useEffect(() => {
     if (authLoading) return;
     let cancelled = false;
@@ -64,7 +70,19 @@ export default function App() {
     return () => {
       cancelled = true;
     };
-  }, [user, authLoading]);
+  }, [user, authLoading, reloadKey]);
+
+  const [reportTarget, setReportTarget] = useState<SportEvent | null>(null);
+  const [adminOpen, setAdminOpen] = useState(false);
+  const [openReports, setOpenReports] = useState(0);
+  const isAdmin = user?.is_admin ?? false;
+  useEffect(() => {
+    if (!isAdmin) return;
+    api
+      .adminReports()
+      .then((list) => setOpenReports(list.filter((e) => e.reports.length > 0).length))
+      .catch(() => undefined);
+  }, [isAdmin, reloadKey]);
 
   const allEvents = useMemo<SportEvent[]>(
     () =>
@@ -208,6 +226,12 @@ export default function App() {
             {!authLoading &&
               (user ? (
                 <>
+                  {isAdmin && (
+                    <Button size="sm" variant={openReports > 0 ? "destructive" : "outline"} onClick={() => setAdminOpen(true)}>
+                      <Flag className="mr-1 h-4 w-4" />
+                      Zgłoszenia{openReports > 0 && ` (${openReports})`}
+                    </Button>
+                  )}
                   <Button size="sm" onClick={() => setAddEventOpen(true)}>
                     <Plus className="mr-1 h-4 w-4" />
                     Dodaj wydarzenie
@@ -353,6 +377,8 @@ export default function App() {
                   ? () => void handleDeleteUserEvent(userEventsById.get(eventId(event))!)
                   : undefined
               }
+              onReport={() => setReportTarget(event)}
+              hidden={userEventsById.get(eventId(event))?.hidden}
             />
           ))}
         </section>
@@ -373,6 +399,24 @@ export default function App() {
         )}
       </main>
       <AuthDialog />
+      {reportTarget && (
+        <ReportDialog
+          eventId={eventId(reportTarget)}
+          eventTitle={reportTarget.title}
+          loggedIn={user !== null}
+          onClose={() => setReportTarget(null)}
+          onReported={(hidden) => (hidden || isAdmin) && reload()}
+        />
+      )}
+      {adminOpen && isAdmin && (
+        <AdminReportsDialog
+          onClose={() => setAdminOpen(false)}
+          onChanged={(remaining) => {
+            setOpenReports(remaining);
+            reload();
+          }}
+        />
+      )}
       {addEventOpen && user && (
         <AddEventDialog onClose={() => setAddEventOpen(false)} onCreated={handleEventCreated} />
       )}
