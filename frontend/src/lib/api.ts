@@ -99,8 +99,11 @@ const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.strin
 
 export const api = {
   me: () => request<User | null>("/api/auth/me"),
+  /** Tworzy nieaktywne konto i wysyła link aktywacyjny (bez logowania). */
   register: (email: string, username: string, password: string) =>
-    request<User>("/api/auth/register", post({ email, username, password })),
+    request<{ email: string }>("/api/auth/register", post({ email, username, password })),
+  verifyEmail: (token: string) => request<User>("/api/auth/verify-email", post({ token })),
+  resendVerification: (login: string) => request<null>("/api/auth/verify-email/resend", post({ login })),
   login: (login: string, password: string) => request<User>("/api/auth/login", post({ login, password })),
   logout: () => request<null>("/api/auth/logout", { method: "POST" }),
   requestPasswordReset: (email: string) => request<null>("/api/auth/password-reset/request", post({ email })),

@@ -7,6 +7,7 @@ import { CITIES, distanceKm, resolveEventCity, type Coords } from "@/lib/geo";
 import { useAuth } from "@/auth/AuthContext";
 import { AuthDialog } from "@/auth/AuthDialog";
 import { AddEventDialog } from "@/components/AddEventDialog";
+import { ThemeToggle } from "@/components/ThemeToggle";
 import { api, type UserEvent } from "@/lib/api";
 
 const ALL = "wszystkie";
@@ -191,6 +192,7 @@ export default function App() {
               Liczba wydarzeń:{" "}
               <strong className="text-foreground">{filteredEvents.length}</strong>
             </span>
+            <ThemeToggle />
             {!authLoading &&
               (user ? (
                 <>

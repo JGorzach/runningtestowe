@@ -40,6 +40,11 @@ def init_db() -> None:
                 saved_at TEXT NOT NULL,
                 PRIMARY KEY (user_id, event_id)
             );
+            CREATE TABLE IF NOT EXISTS email_verifications (
+                token_hash TEXT PRIMARY KEY,
+                user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+                expires_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS password_resets (
                 token_hash TEXT PRIMARY KEY,
                 user_id INTEGER NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -69,6 +74,10 @@ def init_db() -> None:
         if "username" not in _columns(conn, "users"):
             conn.execute("ALTER TABLE users ADD COLUMN username TEXT")
             conn.execute("UPDATE users SET username = 'uzytkownik' || id WHERE username IS NULL")
+        # migracja: potwierdzanie adresu e-mail; konta sprzed tej zmiany uznajemy za potwierdzone
+        if "email_verified" not in _columns(conn, "users"):
+            conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
+            conn.execute("UPDATE users SET email_verified = 1")
         conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE)"
         )

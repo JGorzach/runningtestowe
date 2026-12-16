@@ -128,6 +128,7 @@ export function EventCard({ event, cityName, distanceKm, saved = false, onToggle
         </CardContent>
       </div>
 
+      {(event.url || onDelete) && (
       <CardFooter className="flex gap-2 pt-2">
         {event.url && (
           <a
@@ -152,6 +153,7 @@ export function EventCard({ event, cityName, distanceKm, saved = false, onToggle
           </button>
         )}
       </CardFooter>
+      )}
     </Card>
   );
 }

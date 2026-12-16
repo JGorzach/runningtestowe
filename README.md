@@ -38,5 +38,8 @@ Konta zapisują się w `backend/users.db` (nie trafia do repozytorium).
 - `APP_BASE_URL` – adres strony, na który prowadzi link z maila (lokalnie `http://localhost:5173`).
 - `ADMIN_EMAILS` – adresy kont, które mogą usuwać dowolne wydarzenia dodane przez użytkowników.
 - `COOKIE_SECURE=1` – na serwerze z HTTPS.
+- `EMAIL_CHECK_DNS` – sprawdzanie, czy domena adresu przyjmuje pocztę (domyślnie włączone; `0` tylko gdy serwer nie ma DNS).
+
+Rejestracja wymaga potwierdzenia adresu: konto działa dopiero po kliknięciu linku aktywacyjnego z maila (ważny 48 h). Niepotwierdzone konta są usuwane po 48 h, a ponowna rejestracja na ten sam adres nadpisuje niepotwierdzone konto – nikt nie zablokuje cudzego maila.
 
 Funkcje kont: rejestracja (e-mail, nazwa użytkownika, hasło), logowanie e-mailem lub nazwą, reset hasła mailem, zapisywanie wydarzeń, dodawanie własnych wydarzeń (widoczne od razu, z nazwą autora; autor i admin mogą je usunąć).
