@@ -1,14 +1,21 @@
-import { useEffect, useState } from "react";
-import { EyeOff, ExternalLink, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
+import { useEffect, useState, type Dispatch, type SetStateAction } from "react";
+import { EyeOff, ExternalLink, Pencil, RotateCcw, ShieldAlert, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
 import { Modal } from "@/components/Modal";
 import { api, type ReportedEvent } from "@/lib/api";
+import { inputClass } from "@/lib/styles";
 
 interface AdminReportsDialogProps {
   onClose: () => void;
   /** po każdej decyzji – żeby odświeżyć listę wydarzeń na stronie */
   onChanged: (remaining: number) => void;
+  /** otwiera formularz edycji wydarzenia użytkownika (panel się zamyka) */
+  onEdit: (eventId: string) => void;
+  canEdit: (eventId: string) => boolean;
+  /** wiadomości do autorów (stan w App – przetrwa zamknięcie panelu na czas edycji) */
+  notes: Record<string, string>;
+  setNotes: Dispatch<SetStateAction<Record<string, string>>>;
 }
 
 const dateTime = (iso: string) =>
@@ -19,7 +26,7 @@ const dateTime = (iso: string) =>
     minute: "2-digit",
   });
 
-export function AdminReportsDialog({ onClose, onChanged }: AdminReportsDialogProps) {
+export function AdminReportsDialog({ onClose, onChanged, onEdit, canEdit, notes, setNotes }: AdminReportsDialogProps) {
   const [items, setItems] = useState<ReportedEvent[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
@@ -36,7 +43,12 @@ export function AdminReportsDialog({ onClose, onChanged }: AdminReportsDialogPro
     setBusy(item.event_id);
     setError(null);
     try {
-      await api.resolveReport(item.event_id, action);
+      await api.resolveReport(item.event_id, action, notes[item.event_id]?.trim() || null);
+      setNotes((n) => {
+        const rest = { ...n };
+        delete rest[item.event_id];
+        return rest;
+      });
       const fresh = await api.adminReports();
       setItems(fresh);
       onChanged(fresh.filter((e) => e.reports.length > 0).length);
@@ -111,7 +123,28 @@ export function AdminReportsDialog({ onClose, onChanged }: AdminReportsDialogPro
                 <p className="text-xs text-muted-foreground">Ukryte przez administratora, bez otwartych zgłoszeń.</p>
               )}
 
+              {isUserEvent && item.exists && (
+                <label className="block space-y-1 text-sm">
+                  <span className="font-medium">
+                    Wiadomość do autora <span className="font-normal text-muted-foreground">(opcjonalnie, trafi do maila)</span>
+                  </span>
+                  <textarea
+                    className={`${inputClass} h-16 resize-y py-2`}
+                    maxLength={1000}
+                    placeholder="np. Usuń numer telefonu z opisu i podaj link do zapisów"
+                    value={notes[item.event_id] ?? ""}
+                    onChange={(e) => setNotes((n) => ({ ...n, [item.event_id]: e.target.value }))}
+                  />
+                </label>
+              )}
+
               <div className="flex flex-wrap gap-2">
+                {isUserEvent && canEdit(item.event_id) && (
+                  <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => onEdit(item.event_id)}>
+                    <Pencil className="mr-1 h-4 w-4" />
+                    Edytuj
+                  </Button>
+                )}
                 <Button size="sm" variant="outline" disabled={busy !== null} onClick={() => void resolve(item, "dismiss")}>
                   <RotateCcw className="mr-1 h-4 w-4" />
                   {item.reports.length > 0 ? "Odrzuć zgłoszenia" : "Przywróć"}

@@ -100,6 +100,9 @@ def init_db() -> None:
         if "email_verified" not in _columns(conn, "users"):
             conn.execute("ALTER TABLE users ADD COLUMN email_verified INTEGER NOT NULL DEFAULT 0")
             conn.execute("UPDATE users SET email_verified = 1")
+        # migracja: data ostatniej edycji wydarzenia użytkownika
+        if "updated_at" not in _columns(conn, "user_events"):
+            conn.execute("ALTER TABLE user_events ADD COLUMN updated_at TEXT")
         conn.execute(
             "CREATE UNIQUE INDEX IF NOT EXISTS idx_users_username ON users(username COLLATE NOCASE)"
         )

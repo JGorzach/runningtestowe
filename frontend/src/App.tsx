@@ -74,6 +74,7 @@ export default function App() {
 
   const [reportTarget, setReportTarget] = useState<SportEvent | null>(null);
   const [adminOpen, setAdminOpen] = useState(false);
+  const [adminNotes, setAdminNotes] = useState<Record<string, string>>({});
   const [openReports, setOpenReports] = useState(0);
   const isAdmin = user?.is_admin ?? false;
   useEffect(() => {
@@ -185,6 +186,18 @@ export default function App() {
     setUserEvents((prev) => [...prev, created]);
     setAddEventOpen(false);
   }, []);
+
+  const [editTarget, setEditTarget] = useState<UserEvent | null>(null);
+  const [returnToPanel, setReturnToPanel] = useState(false);
+  const handleEventEdited = useCallback(
+    (saved: UserEvent) => {
+      setUserEvents((prev) => prev.map((e) => (e.id === saved.id ? saved : e)));
+      setEditTarget(null);
+      if (returnToPanel) setAdminOpen(true); // edycja z panelu zgłoszeń – wracamy do decyzji
+      setReturnToPanel(false);
+    },
+    [returnToPanel]
+  );
 
   const handleDeleteUserEvent = async (event: UserEvent) => {
     if (!window.confirm(`Usunąć wydarzenie „${event.title}”?`)) return;
@@ -377,6 +390,11 @@ export default function App() {
                   ? () => void handleDeleteUserEvent(userEventsById.get(eventId(event))!)
                   : undefined
               }
+              onEdit={
+                userEventsById.get(eventId(event))?.can_edit
+                  ? () => setEditTarget(userEventsById.get(eventId(event))!)
+                  : undefined
+              }
               onReport={() => setReportTarget(event)}
               hidden={userEventsById.get(eventId(event))?.hidden}
             />
@@ -411,6 +429,16 @@ export default function App() {
       {adminOpen && isAdmin && (
         <AdminReportsDialog
           onClose={() => setAdminOpen(false)}
+          onEdit={(id) => {
+            const target = userEventsById.get(id);
+            if (!target) return;
+            setAdminOpen(false);
+            setReturnToPanel(true);
+            setEditTarget(target);
+          }}
+          canEdit={(id) => userEventsById.has(id)}
+          notes={adminNotes}
+          setNotes={setAdminNotes}
           onChanged={(remaining) => {
             setOpenReports(remaining);
             reload();
@@ -418,7 +446,19 @@ export default function App() {
         />
       )}
       {addEventOpen && user && (
-        <AddEventDialog onClose={() => setAddEventOpen(false)} onCreated={handleEventCreated} />
+        <AddEventDialog onClose={() => setAddEventOpen(false)} onSaved={handleEventCreated} />
+      )}
+      {editTarget && user && (
+        <AddEventDialog
+          editing={editTarget}
+          editingAsAdmin={isAdmin && editTarget.added_by !== user.username}
+          onClose={() => {
+            setEditTarget(null);
+            if (returnToPanel) setAdminOpen(true);
+            setReturnToPanel(false);
+          }}
+          onSaved={handleEventEdited}
+        />
       )}
     </div>
   );

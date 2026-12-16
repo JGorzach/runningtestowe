@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, Calendar, Clock, EyeOff, Flag, MapPin, ExternalLink, Trash2, UserRound } from "lucide-react";
+import { Bookmark, BookmarkCheck, Calendar, Clock, EyeOff, Flag, MapPin, ExternalLink, Pencil, Trash2, UserRound } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -55,6 +55,7 @@ interface EventCardProps {
   /** nazwa użytkownika, jeśli wydarzenie dodał użytkownik (a nie scraper) */
   addedBy?: string;
   onDelete?: () => void;
+  onEdit?: () => void;
   onReport?: () => void;
   /** ukryte po zgłoszeniach (widzi to tylko autor i administrator) */
   hidden?: boolean;
@@ -68,6 +69,7 @@ export function EventCard({
   onToggleSave,
   addedBy,
   onDelete,
+  onEdit,
   onReport,
   hidden = false,
 }: EventCardProps) {
@@ -158,7 +160,7 @@ export function EventCard({
         </CardContent>
       </div>
 
-      {(event.url || onDelete) && (
+      {(event.url || onDelete || onEdit) && (
       <CardFooter className="flex gap-2 pt-2">
         {event.url && (
           <a
@@ -170,6 +172,17 @@ export function EventCard({
             Przejdź do strony wydarzenia
             <ExternalLink className="ml-2 h-4 w-4" />
           </a>
+        )}
+        {onEdit && (
+          <button
+            type="button"
+            onClick={onEdit}
+            aria-label="Edytuj wydarzenie"
+            title="Edytuj wydarzenie"
+            className={cn(buttonVariants({ variant: "outline" }))}
+          >
+            <Pencil className="h-4 w-4" />
+          </button>
         )}
         {onDelete && (
           <button
