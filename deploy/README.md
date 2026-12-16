@@ -41,7 +41,7 @@ Na końcu powinno być `Strona działa: http://localhost:8000`.
 |---|---|
 | `APP_BASE_URL` | publiczny adres strony (z tunelu, patrz niżej), bez `/` na końcu. Linki w mailach prowadzą tutaj |
 | `COOKIE_SECURE` | `1`, gdy strona chodzi przez tunel (HTTPS); `0` tylko do testów na `http://localhost` |
-| `ADMIN_EMAILS` | Twój mail: możesz usuwać dowolne wydarzenia dodane przez użytkowników |
+| `ADMIN_EMAILS` | Twój mail: dostajesz maile o zgłoszeniach problemów, moderujesz je (przycisk „Zgłoszenia”) i możesz usuwać wydarzenia użytkowników |
 | `SMTP_*` | np. Gmail: `smtp.gmail.com`, port `587`, login, **hasło aplikacji** (Konto Google → Bezpieczeństwo → Hasła do aplikacji, wymaga weryfikacji dwuetapowej) |
 
 Bez SMTP nikt nie dostanie maila aktywacyjnego, a bez aktywacji nie da się zalogować. Mail jest

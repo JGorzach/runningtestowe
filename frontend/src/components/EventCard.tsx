@@ -1,4 +1,4 @@
-import { Bookmark, BookmarkCheck, Calendar, Clock, MapPin, ExternalLink, Trash2, UserRound } from "lucide-react";
+import { Bookmark, BookmarkCheck, Calendar, Clock, EyeOff, Flag, MapPin, ExternalLink, Trash2, UserRound } from "lucide-react";
 import {
   Card,
   CardContent,
@@ -55,13 +55,26 @@ interface EventCardProps {
   /** nazwa użytkownika, jeśli wydarzenie dodał użytkownik (a nie scraper) */
   addedBy?: string;
   onDelete?: () => void;
+  onReport?: () => void;
+  /** ukryte po zgłoszeniach (widzi to tylko autor i administrator) */
+  hidden?: boolean;
 }
 
-export function EventCard({ event, cityName, distanceKm, saved = false, onToggleSave, addedBy, onDelete }: EventCardProps) {
+export function EventCard({
+  event,
+  cityName,
+  distanceKm,
+  saved = false,
+  onToggleSave,
+  addedBy,
+  onDelete,
+  onReport,
+  hidden = false,
+}: EventCardProps) {
   const formattedDate = formatDateRange(event.event_date, event.end_date ?? null);
 
   return (
-    <Card className="flex flex-col justify-between transition-shadow hover:shadow-md">
+    <Card className={cn("flex flex-col justify-between transition-shadow hover:shadow-md", hidden && "border-dashed opacity-75")}>
       <div>
         <CardHeader className="space-y-2 pb-3">
           <div className="flex items-center justify-between gap-2">
@@ -71,6 +84,17 @@ export function EventCard({ event, cityName, distanceKm, saved = false, onToggle
             <div className="flex items-center gap-2">
               {distanceKm != null && (
                 <Badge variant="outline">~{Math.round(distanceKm)} km</Badge>
+              )}
+              {onReport && (
+                <button
+                  type="button"
+                  onClick={onReport}
+                  aria-label="Zgłoś problem z wydarzeniem"
+                  title="Zgłoś problem (zły link, dane osobowe…)"
+                  className="rounded-md p-1.5 text-muted-foreground transition-colors hover:bg-muted hover:text-destructive"
+                >
+                  <Flag className="h-4 w-4" />
+                </button>
               )}
               {onToggleSave && (
                 <button
@@ -89,6 +113,12 @@ export function EventCard({ event, cityName, distanceKm, saved = false, onToggle
           <CardTitle className="text-lg leading-snug">
             {event.title}
           </CardTitle>
+          {hidden && (
+            <p className="flex items-center gap-1 text-xs font-medium text-destructive">
+              <EyeOff className="h-3.5 w-3.5" />
+              Ukryte po zgłoszeniu – czeka na sprawdzenie przez administratora
+            </p>
+          )}
           {addedBy && (
             <p className="flex items-center gap-1 text-xs text-muted-foreground">
               <UserRound className="h-3.5 w-3.5" />

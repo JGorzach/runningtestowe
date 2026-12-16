@@ -66,6 +66,28 @@ def init_db() -> None:
                 summary TEXT NOT NULL,
                 created_at TEXT NOT NULL
             );
+            -- zgłoszenia problemów z wydarzeniami (zły link, dane osobowe, ...)
+            CREATE TABLE IF NOT EXISTS event_reports (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                event_id TEXT NOT NULL,
+                event_title TEXT NOT NULL,
+                event_url TEXT,
+                reason TEXT NOT NULL,
+                details TEXT,
+                reporter_user_id INTEGER REFERENCES users(id) ON DELETE SET NULL,
+                reporter_key TEXT NOT NULL,   -- "u:<id>" albo "ip:<hash>" (bez jawnego IP)
+                created_at TEXT NOT NULL,
+                status TEXT NOT NULL DEFAULT 'open',   -- open / accepted / dismissed
+                resolved_at TEXT
+            );
+            -- wydarzenia ukryte (automatycznie po zgłoszeniach albo przez administratora);
+            -- dotyczy też wydarzeń ze scrapera – ich id (event_key) jest stałe między scrapowaniami
+            CREATE TABLE IF NOT EXISTS hidden_events (
+                event_id TEXT PRIMARY KEY,
+                auto INTEGER NOT NULL,        -- 1 = ukryte automatycznie, czeka na decyzję administratora
+                hidden_at TEXT NOT NULL
+            );
+            CREATE INDEX IF NOT EXISTS idx_reports_event ON event_reports(event_id, status);
             CREATE INDEX IF NOT EXISTS idx_sessions_user ON sessions(user_id);
             CREATE INDEX IF NOT EXISTS idx_user_events_date ON user_events(event_date);
             """
