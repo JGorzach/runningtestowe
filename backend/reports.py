@@ -6,7 +6,8 @@ Wydarzenie znika ze strony do decyzji administratora, gdy:
   - albo zgłosi je AUTO_HIDE_REPORTERS różnych zalogowanych użytkowników (dowolny powód).
 Zgłoszenia anonimowe nigdy nie ukrywają same – trafiają tylko do administratora,
 bo inaczej każdy mógłby jednym kliknięciem schować dowolne wydarzenie.
-Administratorzy (ADMIN_EMAILS) dostają maila o każdym zgłoszeniu.
+Administratorzy (ADMIN_EMAILS) dostają maila o każdym zgłoszeniu, autor wydarzenia – gdy zostanie ono
+ukryte, przywrócone albo usunięte (bez danych zgłaszających i treści zgłoszeń).
 """
 
 import hashlib
@@ -20,19 +21,14 @@ from typing import Literal, Optional
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Request, status
 from pydantic import BaseModel, Field, field_validator
 
+import author_mail
 import scraped_events
+from user_events import REPORT_REASON_LABELS, delete_event
 from auth import ADMIN_EMAILS, APP_BASE_URL, _rate_limited, current_user, current_user_optional, is_admin
 from db import db, now
 from mailer import send_email
 
-REASONS = {
-    "broken_link": "Link nie działa",
-    "wrong_link": "Link prowadzi do niewłaściwej strony",
-    "personal_data": "Zawiera czyjeś dane osobowe",
-    "wrong_info": "Błędne informacje (data, miejsce, opis)",
-    "fake": "Spam lub nieprawdziwe wydarzenie",
-    "other": "Inny problem",
-}
+REASONS = REPORT_REASON_LABELS
 Reason = Literal["broken_link", "wrong_link", "personal_data", "wrong_info", "fake", "other"]
 
 AUTO_HIDE_REPORTERS = 3
@@ -144,6 +140,12 @@ def create_report(body: ReportIn, request: Request, background: BackgroundTasks,
                     "INSERT OR IGNORE INTO hidden_events (event_id, auto, hidden_at) VALUES (?, 1, ?)",
                     (body.event_id, now().isoformat(timespec="seconds")),
                 )
+                author = author_mail.event_author(conn, body.event_id)
+                if author is not None and author["id"] != user["id"]:
+                    reasons = [REASONS[r["reason"]] for r in conn.execute(
+                        "SELECT reason FROM event_reports WHERE event_id = ? AND status = 'open'", (body.event_id,))]
+                    background.add_task(author_mail.send_hidden, author["email"], author["username"], title,
+                                        reasons, True)
 
     reporter = user["username"] if user else "niezalogowany"
     background.add_task(_notify_admins, title, body.event_id, url, body.reason, body.details, reporter, hide)
@@ -230,14 +232,28 @@ def list_reports(_: sqlite3.Row = Depends(admin_user)) -> list[ReportedEvent]:
 
 class ResolveIn(BaseModel):
     action: Literal["dismiss", "hide", "delete"]
+    # wiadomość do autora (tylko wydarzenia użytkowników), dołączana do maila
+    note: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("note")
+    @classmethod
+    def _strip(cls, value: Optional[str]) -> Optional[str]:
+        value = (value or "").strip()
+        return value or None
 
 
 @router.post("/admin/reports/{event_id}/resolve", status_code=status.HTTP_204_NO_CONTENT)
-def resolve(event_id: str, body: ResolveIn, _: sqlite3.Row = Depends(admin_user)) -> None:
+def resolve(event_id: str, body: ResolveIn, background: BackgroundTasks,
+            admin: sqlite3.Row = Depends(admin_user)) -> None:
     """dismiss – zgłoszenia bezzasadne, wydarzenie wraca na stronę;
-    hide – wydarzenie zostaje ukryte na stałe; delete – usuwa wydarzenie dodane przez użytkownika."""
+    hide – wydarzenie zostaje ukryte na stałe; delete – usuwa wydarzenie dodane przez użytkownika.
+    Autor wydarzenia użytkownika dostaje maila, jeśli decyzja zmienia to, co widzą inni."""
     stamp = now().isoformat(timespec="seconds")
     with db() as conn:
+        author = author_mail.event_author(conn, event_id)
+        was_hidden = event_id in hidden_ids(conn)
+        reasons = [REASONS[r["reason"]] for r in conn.execute(
+            "SELECT reason FROM event_reports WHERE event_id = ? AND status = 'open'", (event_id,))]
         if body.action == "dismiss":
             conn.execute("DELETE FROM hidden_events WHERE event_id = ?", (event_id,))
             new_status = "dismissed"
@@ -249,14 +265,21 @@ def resolve(event_id: str, body: ResolveIn, _: sqlite3.Row = Depends(admin_user)
             )
             new_status = "accepted"
         else:
-            match = re.fullmatch(r"u-(\d+)", event_id)
-            if not match:
-                raise HTTPException(422, "Usunąć można tylko wydarzenie dodane przez użytkownika. Ukryj je.")
-            conn.execute("DELETE FROM user_events WHERE id = ?", (int(match.group(1)),))
-            conn.execute("DELETE FROM saved_events WHERE event_id = ?", (event_id,))
-            conn.execute("DELETE FROM hidden_events WHERE event_id = ?", (event_id,))
+            if author is None:
+                raise HTTPException(422, "Usunąć można tylko istniejące wydarzenie dodane przez użytkownika. Ukryj je.")
+            delete_event(conn, event_id)
             new_status = "accepted"
         conn.execute(
             "UPDATE event_reports SET status = ?, resolved_at = ? WHERE event_id = ? AND status = 'open'",
             (new_status, stamp, event_id),
         )
+
+    if author is None or author["id"] == admin["id"]:
+        return
+    args = (author["email"], author["username"], author["title"])
+    if body.action == "dismiss" and was_hidden:
+        background.add_task(author_mail.send_restored, *args, body.note)
+    elif body.action == "hide":
+        background.add_task(author_mail.send_hidden, *args, reasons, False, body.note)
+    elif body.action == "delete":
+        background.add_task(author_mail.send_deleted, *args, reasons, body.note)

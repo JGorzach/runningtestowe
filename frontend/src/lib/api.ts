@@ -10,6 +10,7 @@ export interface UserEvent extends SportEvent {
   id: string;
   added_by: string;
   can_delete: boolean;
+  can_edit: boolean;
   /** ukryte po zgłoszeniach – widzi je tylko autor i administrator */
   hidden: boolean;
 }
@@ -77,6 +78,7 @@ const FIELD_NAMES: Record<string, string> = {
   end_date: "Data zakończenia",
   url: "Link",
   details: "Opis problemu",
+  note: "Wiadomość do autora",
 };
 
 /** Zamienia odpowiedź błędu FastAPI (tekst albo lista błędów walidacji) na czytelny komunikat. */
@@ -142,12 +144,14 @@ export const api = {
   disciplines: () => request<string[]>("/api/disciplines"),
   userEvents: () => request<UserEvent[]>("/api/user-events"),
   createUserEvent: (event: NewEvent) => request<UserEvent>("/api/user-events", post(event)),
+  updateUserEvent: (eventId: string, event: NewEvent) =>
+    request<UserEvent>(`/api/user-events/${encodeURIComponent(eventId)}`, { method: "PUT", body: JSON.stringify(event) }),
   deleteUserEvent: (eventId: string) =>
     request<null>(`/api/user-events/${encodeURIComponent(eventId)}`, { method: "DELETE" }),
 
   report: (eventId: string, reason: ReportReason, details: string | null) =>
     request<{ hidden: boolean }>("/api/reports", post({ event_id: eventId, reason, details })),
   adminReports: () => request<ReportedEvent[]>("/api/admin/reports"),
-  resolveReport: (eventId: string, action: "dismiss" | "hide" | "delete") =>
-    request<null>(`/api/admin/reports/${encodeURIComponent(eventId)}/resolve`, post({ action })),
+  resolveReport: (eventId: string, action: "dismiss" | "hide" | "delete", note: string | null = null) =>
+    request<null>(`/api/admin/reports/${encodeURIComponent(eventId)}/resolve`, post({ action, note })),
 };
