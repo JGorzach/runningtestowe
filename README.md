@@ -2,6 +2,10 @@
 
 aby scraper działał należy stworzyć plik .env na podstawie pliku envkalka.txt i uzupelnic o odpowiednie dane 
 
+## Wdrożenie na serwerze (laptop z Ubuntu)
+
+Instalacja jako usługi systemowe, scraper na timerze, kopie zapasowe i dostęp z internetu przez Cloudflare Tunnel: [deploy/README.md](deploy/README.md).
+
 ## Uruchomienie frontendu (wymagany Node.js)
 
 1. Przejdź do katalogu /frontend (w terminalu vsc):

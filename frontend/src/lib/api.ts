@@ -98,6 +98,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 const post = (body: unknown): RequestInit => ({ method: "POST", body: JSON.stringify(body) });
 
 export const api = {
+  events: () => request<SportEvent[]>("/api/events"),
   me: () => request<User | null>("/api/auth/me"),
   /** Tworzy nieaktywne konto i wysyła link aktywacyjny (bez logowania). */
   register: (email: string, username: string, password: string) =>

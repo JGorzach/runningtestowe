@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
-import eventsData from "../../scraper⁄bazadanych/wydarzenia_sportowe.json";
 import { EventCard, type SportEvent } from "./components/EventCard";
 import { Button } from "@/components/ui/button";
 import { Bookmark, LocateFixed, LogOut, MapPin, Plus, UserRound } from "lucide-react";
@@ -40,6 +39,19 @@ export default function App() {
   const { user, loading: authLoading, savedIds, toggleSaved, openAuthDialog, logout } = useAuth();
 
   // wydarzenia dodane przez użytkowników (backend); can_delete zależy od zalogowanego, więc odświeżamy po zmianie konta
+  // wydarzenia ze scrapera – pobierane przy otwarciu strony, więc zawsze aktualne po ostatnim scrapowaniu
+  const [scrapedEvents, setScrapedEvents] = useState<SportEvent[]>([]);
+  const [eventsStatus, setEventsStatus] = useState<"loading" | "ok" | "error">("loading");
+  useEffect(() => {
+    api
+      .events()
+      .then((list) => {
+        setScrapedEvents(list);
+        setEventsStatus("ok");
+      })
+      .catch(() => setEventsStatus("error"));
+  }, []);
+
   const [userEvents, setUserEvents] = useState<UserEvent[]>([]);
   const [addEventOpen, setAddEventOpen] = useState(false);
   useEffect(() => {
@@ -56,10 +68,10 @@ export default function App() {
 
   const allEvents = useMemo<SportEvent[]>(
     () =>
-      [...(eventsData as SportEvent[]), ...userEvents].sort((a, b) =>
+      [...scrapedEvents, ...userEvents].sort((a, b) =>
         (a.event_date ?? "9999").localeCompare(b.event_date ?? "9999")
       ),
-    [userEvents]
+    [scrapedEvents, userEvents]
   );
   const userEventsById = useMemo(() => new Map(userEvents.map((e) => [e.id, e])), [userEvents]);
   const today = todayIsoLocal();
@@ -345,7 +357,14 @@ export default function App() {
           ))}
         </section>
 
-        {filteredEvents.length === 0 && (
+        {eventsStatus === "loading" && <p className="text-sm text-muted-foreground">Ładowanie wydarzeń…</p>}
+        {eventsStatus === "error" && (
+          <p role="alert" className="text-sm text-destructive">
+            Nie udało się pobrać wydarzeń. Odśwież stronę za chwilę.
+          </p>
+        )}
+
+        {eventsStatus === "ok" && filteredEvents.length === 0 && (
           <p className="text-sm text-muted-foreground">
             {showSavedOnly && savedVisibleCount === 0
               ? "Nie masz jeszcze zapisanych nadchodzących wydarzeń. Kliknij „Zapisz” na karcie wydarzenia."
